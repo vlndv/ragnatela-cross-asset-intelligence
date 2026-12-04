@@ -8,6 +8,9 @@ Status: `FROZEN_BLOCKED_BEFORE_START`
 - Parent commit/tree: `c9d6a328c655c2126f7f18c21f0ea6a17395c51a` /
   `ddc65ddee8922500078fa41767d771ec9bc4a851`.
 - Branch: `research/r5-1-oanda-credential-endurance`.
+- Frozen executable candidate commit/tree:
+  `ee9cb10f4d229a7063e98fe73147acdfa7275611` /
+  `a9f95fa659cf9e81b67a3e69cff94da49f2619bb`.
 - Planned elapsed duration: exactly 14,400 monotonic seconds.
 - Configuration fingerprint:
   `c6baa76b01be92f14b2b51691070072eb496232ff726eb7e156a010b298b35e5`.

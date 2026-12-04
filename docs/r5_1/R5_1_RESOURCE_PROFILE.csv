@@ -1,0 +1,2 @@
+status,samples,elapsed_seconds,reason
+NOT_SAMPLED,0,0,ENDURANCE_START_GATE_BLOCKED

@@ -1,0 +1,86 @@
+{
+  "schema_version": "1.0",
+  "task_id": "RAGNATELA_R5_1_OANDA_CREDENTIAL_AND_ENDURANCE",
+  "branch": "research/r5-1-oanda-credential-endurance",
+  "parent": {
+    "commit": "c9d6a328c655c2126f7f18c21f0ea6a17395c51a",
+    "tree": "ddc65ddee8922500078fa41767d771ec9bc4a851"
+  },
+  "protected_main": "5f99c50ea4ccb639dcd0c6699db9aec3cb91c9d7",
+  "implementation_commit": "ee9cb10f4d229a7063e98fe73147acdfa7275611",
+  "implementation_tree": "a9f95fa659cf9e81b67a3e69cff94da49f2619bb",
+  "software_version": "1.4.1.dev0",
+  "configuration_fingerprint": "c6baa76b01be92f14b2b51691070072eb496232ff726eb7e156a010b298b35e5",
+  "credential_audit": {
+    "classification": "CONFIGURATION_NOT_PRESENT",
+    "configuration": "OANDA_CREDENTIAL_CONFIGURATION_BLOCKED",
+    "authentication": "OANDA_AUTHENTICATION_NOT_ATTEMPTED",
+    "provider": "OANDA_PROVIDER_QUALIFICATION_BLOCKED",
+    "approved_sources_checked": [
+      "PROCESS_ENVIRONMENT",
+      "WINDOWS_CREDENTIAL_MANAGER"
+    ],
+    "secret_disclosed": false,
+    "secret_copied": false,
+    "live_request_made": false
+  },
+  "endurance": {
+    "run_id": "R5_1-FOUR-HOUR-CANDIDATE-01",
+    "protocol_status": "FROZEN_BLOCKED_BEFORE_START",
+    "classification": "FOUR_HOUR_TEST_NOT_COMPLETED",
+    "planned_duration_seconds": 14400,
+    "actual_duration_seconds": 0,
+    "start_utc": null,
+    "finish_utc": null,
+    "collector_uptime_seconds": 0,
+    "provider_requests": 0,
+    "authentic_observations": 0,
+    "new_observations": 0,
+    "duplicate_rejections": 0,
+    "gap_records": 0
+  },
+  "validation": {
+    "python_3_11": {
+      "version": "3.11.16",
+      "passed": 271,
+      "failed": 0,
+      "duration_seconds": 38.15
+    },
+    "python_3_14": {
+      "version": "3.14.6",
+      "passed": 271,
+      "failed": 0,
+      "duration_seconds": 38.85
+    },
+    "numerical_fingerprints": {
+      "passed": 74,
+      "total": 74,
+      "duration_seconds": 22.35
+    },
+    "ruff": "PASS",
+    "compileall": "PASS",
+    "twine": "PASS",
+    "installed_wheel_import": "PASS"
+  },
+  "artifacts": {
+    "wheel_sha256": "b5c8903c3e39411ae352c5202d5860ed23d4ffadc2ba508ef021a65e9b1cfc3c",
+    "sdist_sha256": "08960cd76a4cf2e8a5ffbb95b768036a45072201023b5e55b4c056fc6cd914d0",
+    "artifacts_tracked_in_git": false
+  },
+  "governance": {
+    "research_only": true,
+    "broker_mutations": 0,
+    "paid_services_used": false,
+    "task_scheduler_installed": false,
+    "service_account_created": false,
+    "twenty_four_hour_soak_executed": false,
+    "protected_projects_modified": false
+  },
+  "publication": {
+    "security_audit": "PASS",
+    "force_push": false,
+    "merge_to_main": false,
+    "release_tag": false,
+    "remote_sha_note": "The immutable remote branch SHA is verified after this manifest commit and reported with the final handoff; a commit cannot contain its own SHA."
+  }
+}
