@@ -1,0 +1,8 @@
+instrument,source,provider_symbol,endpoint_class,access,data_basis,frequency,freshness_limit,storage,coverage,classification
+XAUUSD,OANDA practice,XAU_USD,INSTRUMENT_CANDLES_XAU_USD,authorized token,completed MBA candle,M5,900 seconds,internal research only,2026-12-03T20:30Z/2026-12-04T01:30Z,CURRENT_PERIODIC_QUALIFIED
+XAGUSD,OANDA practice,XAG_USD,INSTRUMENT_CANDLES_XAG_USD,authorized token,completed MBA candle,M5,900 seconds,internal research only,2026-12-03T20:30Z/2026-12-04T01:30Z,CURRENT_PERIODIC_QUALIFIED
+USD_INDEX_PROXY_FED_BROAD,Federal Reserve Board H.10,JRXWTFB_N.B,DDP_H10_DAILY,public official GET,nominal broad index,D1 delayed,3 days,Board attribution,2026-11-02/2026-11-27,DELAYED_OFFICIAL_QUALIFIED
+US02Y,Federal Reserve Board H.15,RIFLGFCY02_N.B,DDP_H15_DAILY,public official GET,nominal Treasury CMT percent,D1 delayed,3 days,Board attribution,2026-11-05/2026-12-02,DELAYED_OFFICIAL_QUALIFIED
+US10Y,Federal Reserve Board H.15,RIFLGFCY10_N.B,DDP_H15_DAILY,public official GET,nominal Treasury CMT percent,D1 delayed,3 days,Board attribution,2026-11-05/2026-12-02,DELAYED_OFFICIAL_QUALIFIED
+US10Y_REAL,NONE,NONE,NONE,none,none,NONE,NONE,NONE,NONE,SOURCE_UNAVAILABLE
+SP500|NASDAQ100|VIX|MOVE|WTI|BRENT|COMEX_GC,NONE,NONE,NONE,none,none,NONE,NONE,NONE,NONE,SOURCE_UNAVAILABLE

@@ -3,26 +3,29 @@
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timezone
 import logging
-from pathlib import Path
 import sys
+from dataclasses import replace
+from datetime import UTC, datetime
+from pathlib import Path
 from wsgiref.simple_server import WSGIRequestHandler, make_server
 
 from ragnatela.api import create_app, route_payload
 from ragnatela.canonical import canonical_json_bytes
 from ragnatela.config import ServiceConfig
+from ragnatela.historical_playback import replay_interval
+from ragnatela.live_processing import LiveRelationshipProcessor
 from ragnatela.logging_support import configure_logging
 from ragnatela.observatory_analytics import persist_pair_relationships
 from ragnatela.observatory_config import ObservatoryConfig
 from ragnatela.observatory_providers import ASSET_UNIVERSE
 from ragnatela.observatory_service import CollectorService, request_graceful_stop
 from ragnatela.observatory_storage import ObservatoryStore
-from ragnatela.historical_playback import replay_interval
+from ragnatela.provider_registry import configured_providers
 from ragnatela.research_memory import answer_question
+from ragnatela.service_spec import linux_systemd_unit, windows_task_xml
 from ragnatela.temporal_graph import TemporalGraph
 from ragnatela.terminal_dashboard import run_dashboard
-from ragnatela.service_spec import linux_systemd_unit, windows_task_xml
 
 
 class StructuredRequestHandler(WSGIRequestHandler):
@@ -46,6 +49,7 @@ def parser() -> argparse.ArgumentParser:
     serve.add_argument("--port", type=int, default=None)
     run = commands.add_parser("observatory-run", help="run the independent collector")
     run.add_argument("--once", action="store_true", help="perform one configured collection cycle")
+    run.add_argument("--state-root", help="explicit absolute observatory state directory")
     commands.add_parser("observatory-status")
     commands.add_parser("observatory-stop")
     commands.add_parser("provider-health")
@@ -80,16 +84,17 @@ def parser() -> argparse.ArgumentParser:
     specification = commands.add_parser("service-spec")
     specification.add_argument("--platform", choices=("windows", "linux"), required=True)
     specification.add_argument("--executable", required=True)
+    specification.add_argument("--principal-id", help="dedicated least-privilege Windows account SID")
     return result
 
 
 def _datetime(value: str | None, *, default: datetime | None = None) -> datetime | None:
     if value is None:
         return default
-    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    parsed = datetime.fromisoformat(value)
     if parsed.tzinfo is None or parsed.utcoffset() is None:
         raise ValueError("timestamps must include a UTC offset")
-    return parsed.astimezone(timezone.utc)
+    return parsed.astimezone(UTC)
 
 
 def _write(payload: object) -> int:
@@ -104,10 +109,14 @@ def main(argv: list[str] | None = None) -> int:
         return _write(payload)
     if args.command != "serve":
         observatory = ObservatoryConfig.from_environment()
+        if args.command == "observatory-run" and args.state_root:
+            root = Path(args.state_root)
+            if not root.is_absolute():
+                raise ValueError("--state-root must be absolute")
+            observatory = replace(observatory, state_root=root)
         if args.command == "observatory-run":
-            # Live providers must be explicitly qualified and configured.  An empty
-            # registry still provides heartbeat, recovery and status semantics.
-            service = CollectorService(observatory, ())
+            providers = configured_providers()
+            service = CollectorService(observatory, providers, processor=LiveRelationshipProcessor())
             if args.once:
                 observatory.ensure_directories()
                 with ObservatoryStore(observatory.database_path) as store:
@@ -117,16 +126,28 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "observatory-stop":
             return _write({"status": "STOP_REQUESTED", "path": str(request_graceful_stop(observatory))})
         if args.command == "provider-health":
+            providers = configured_providers()
             status = {"state": "NOT_STARTED"}
+            requests: list[dict[str, object]] = []
             if observatory.database_path.exists():
                 with ObservatoryStore.open_read_only(observatory.database_path) as store:
                     status = store.service_status()
-            return _write({"service": status, "assets": ASSET_UNIVERSE, "live_providers": []})
+                    requests = store.provider_requests(limit=50)
+            return _write({
+                "service": status, "assets": ASSET_UNIVERSE,
+                "configured_providers": [provider.provider_id for provider in providers],
+                "recent_requests": requests,
+            })
         if args.command == "dashboard":
             run_dashboard(observatory.database_path)
             return 0
         if args.command == "service-spec":
-            content = (windows_task_xml(executable=Path(args.executable), state_root=observatory.state_root)
+            if args.platform == "windows" and not args.principal_id:
+                raise ValueError("--principal-id is required for a least-privilege Windows task")
+            content = (windows_task_xml(
+                executable=Path(args.executable), state_root=observatory.state_root,
+                principal_id=args.principal_id,
+            )
                        if args.platform == "windows" else
                        linux_systemd_unit(executable=Path(args.executable), state_root=observatory.state_root))
             sys.stdout.write(content)
@@ -144,7 +165,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.command == "observatory-status":
                 return _write(store.service_status())
             if args.command == "inspect":
-                as_of = _datetime(args.as_of, default=datetime.now(timezone.utc))
+                as_of = _datetime(args.as_of, default=datetime.now(UTC))
                 return _write({"instrument": args.instrument, "observations": store.observations(
                     instrument=args.instrument, start=_datetime(args.start), end=_datetime(args.end),
                     available_as_of=as_of,
@@ -152,7 +173,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.command in {"correlations", "divergences", "regimes"}:
                 kind = {"correlations": "CORRELATION", "divergences": "DIVERGENCE", "regimes": "REGIME"}[args.command]
                 return _write({"kind": kind, "relationships": store.relationships(
-                    as_of=_datetime(args.as_of, default=datetime.now(timezone.utc)), kind=kind,
+                    as_of=_datetime(args.as_of, default=datetime.now(UTC)), kind=kind,
                 )})
             if args.command == "graph":
                 at = _datetime(args.at)

@@ -19,9 +19,11 @@ def replay_interval(store: ObservatoryStore, *, start: datetime, end: datetime,
     observations = store.observations(start=start, end=end, available_as_of=knowledge_cutoff)
     relationships = [
         row for row in store.relationships(as_of=knowledge_cutoff, limit=10_000)
-        if start <= datetime.fromisoformat(row["as_of"].replace("Z", "+00:00")) <= end
+        if start <= datetime.fromisoformat(row["as_of"]) <= end
     ]
     graph = store.graph_snapshot(valid_at=end, known_at=knowledge_cutoff)
+    gaps = [row for row in store.gaps(start=start, end=end, limit=10_000)
+            if datetime.fromisoformat(row["recorded_at"]) <= knowledge_cutoff]
     instruments = sorted({row["instrument"] for row in observations})
     missing = [instrument for instrument in instruments if not any(
         row["instrument"] == instrument and row["quality"] == "QUALIFIED" for row in observations
@@ -35,6 +37,7 @@ def replay_interval(store: ObservatoryStore, *, start: datetime, end: datetime,
         "observations": observations,
         "relationships": relationships,
         "graph": graph,
+        "data_gaps": gaps,
         "missing_or_unqualified_instruments": missing,
         "retrospective_recomputation": False,
     }

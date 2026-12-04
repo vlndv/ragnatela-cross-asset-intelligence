@@ -6,23 +6,28 @@ never own the collector lifecycle.
 
 from __future__ import annotations
 
-from contextlib import contextmanager
-from datetime import datetime, timezone
-from decimal import Decimal
 import json
-from pathlib import Path
 import shutil
 import sqlite3
 import threading
-from typing import Any, Iterator, Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from decimal import Decimal
+from pathlib import Path
+from typing import Any, Self
 
 from ragnatela.canonical import canonical_json_bytes
 from ragnatela.observatory_contracts import (
-    DataQuality, GraphEdge, GraphNode, ObservationRecord, RelationshipRecord, iso,
+    DataQuality,
+    GraphEdge,
+    GraphNode,
+    ObservationRecord,
+    RelationshipRecord,
+    iso,
 )
 
-
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 SCHEMA = """
@@ -166,6 +171,25 @@ CREATE TABLE IF NOT EXISTS research_documents (
     recorded_at TEXT NOT NULL,
     sha256 TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS provider_requests (
+    request_id TEXT PRIMARY KEY,
+    provider TEXT NOT NULL,
+    endpoint_class TEXT NOT NULL,
+    http_method TEXT NOT NULL,
+    started_at TEXT NOT NULL,
+    finished_at TEXT NOT NULL,
+    outcome TEXT NOT NULL,
+    status_code INTEGER,
+    record_count INTEGER NOT NULL,
+    bytes_received INTEGER NOT NULL,
+    retry_count INTEGER NOT NULL,
+    rate_limit_state TEXT NOT NULL,
+    estimated_expenditure_usd TEXT NOT NULL,
+    data_quality TEXT NOT NULL,
+    details_json TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_provider_requests
+    ON provider_requests(provider, started_at, endpoint_class);
 """
 
 
@@ -192,13 +216,13 @@ class ObservatoryStore:
             self.initialize()
 
     @classmethod
-    def open_read_only(cls, path: Path) -> "ObservatoryStore":
+    def open_read_only(cls, path: Path) -> ObservatoryStore:
         return cls(path, read_only=True)
 
     def close(self) -> None:
         self.connection.close()
 
-    def __enter__(self) -> "ObservatoryStore":
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *_: object) -> None:
@@ -235,9 +259,10 @@ class ObservatoryStore:
             raise ValueError("database schema is newer than this RAGNATELA build")
         if current < 0:
             raise ValueError("invalid database schema version")
-        # Version zero was an internal pre-release database with the same core
-        # tables but no durable version marker. Its migration is metadata-only.
-        if current == 0:
+        # Versions zero and one are compatible, append-only pre-release schemas.
+        # ``SCHEMA`` has already created the v2 request ledger before this marker
+        # advances, so a failed open never destroys prior data.
+        if current in {0, 1}:
             self.connection.execute(
                 "UPDATE schema_meta SET value=? WHERE key='schema_version'",
                 (str(SCHEMA_VERSION),),
@@ -254,6 +279,70 @@ class ObservatoryStore:
                 "INSERT OR REPLACE INTO schema_meta(key, value) VALUES('fts5', 'UNAVAILABLE')"
             )
         self.connection.commit()
+
+    def record_provider_request(self, request: dict[str, Any]) -> None:
+        """Append one redacted network request record.
+
+        Provider transports construct these records.  The ledger deliberately
+        stores an endpoint *class*, never a URL containing query parameters or
+        authorization material.
+        """
+        self._write_guard()
+        required = {
+            "request_id", "provider", "endpoint_class", "http_method", "started_at",
+            "finished_at", "outcome", "record_count", "bytes_received", "retry_count",
+            "rate_limit_state", "estimated_expenditure_usd", "data_quality",
+        }
+        if not required.issubset(request):
+            raise ValueError("provider request ledger entry is incomplete")
+        self.connection.execute(
+            """INSERT OR IGNORE INTO provider_requests VALUES(
+            ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (
+                request["request_id"], request["provider"], request["endpoint_class"],
+                request["http_method"], request["started_at"], request["finished_at"],
+                request["outcome"], request.get("status_code"), request["record_count"],
+                request["bytes_received"], request["retry_count"], request["rate_limit_state"],
+                request["estimated_expenditure_usd"], request["data_quality"],
+                _json(request.get("details", {})),
+            ),
+        )
+        self.connection.commit()
+
+    def provider_requests(self, *, provider: str | None = None, limit: int = 1000) -> list[dict[str, Any]]:
+        where = " WHERE provider=?" if provider else ""
+        params: tuple[Any, ...] = (provider,) if provider else ()
+        rows = self.connection.execute(
+            f"SELECT * FROM provider_requests{where} ORDER BY started_at,request_id LIMIT ?",
+            (*params, limit),
+        ).fetchall()
+        result: list[dict[str, Any]] = []
+        for row in rows:
+            item = dict(row)
+            item["details"] = json.loads(item.pop("details_json"))
+            result.append(item)
+        return result
+
+    def gaps(self, *, start: datetime | None = None, end: datetime | None = None,
+             limit: int = 1000) -> list[dict[str, Any]]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if start:
+            clauses.append("started_at>=?")
+            params.append(iso(start))
+        if end:
+            clauses.append("started_at<=?")
+            params.append(iso(end))
+        where = " WHERE " + " AND ".join(clauses) if clauses else ""
+        rows = self.connection.execute(
+            f"SELECT * FROM data_gaps{where} ORDER BY started_at,gap_id LIMIT ?", (*params, limit),
+        ).fetchall()
+        result: list[dict[str, Any]] = []
+        for row in rows:
+            item = dict(row)
+            item["details"] = json.loads(item.pop("details_json"))
+            result.append(item)
+        return result
 
     def begin_run(self, run_id: str, provider: str, started_at: datetime) -> None:
         self._write_guard()
@@ -277,6 +366,20 @@ class ObservatoryStore:
     def insert_observation(self, record: ObservationRecord) -> bool:
         self._write_guard()
         p = record.payload()
+        existing = self.connection.execute(
+            """SELECT 1 FROM observations WHERE source=? AND source_symbol=?
+            AND source_timestamp=? AND timeframe=? AND price_basis=? AND value_text IS ?
+            AND bid_text IS ? AND ask_text IS ? AND open_text IS ? AND high_text IS ?
+            AND low_text IS ? AND close_text IS ? AND volume_text IS ?
+            AND quality_flags_json=? LIMIT 1""",
+            (
+                record.source, record.source_symbol, p["source_timestamp"], record.timeframe,
+                record.price_basis, p["value"], p["bid"], p["ask"], p["open"], p["high"],
+                p["low"], p["close"], p["volume"], _json(p["quality_flags"]),
+            ),
+        ).fetchone()
+        if existing is not None:
+            return False
         values = (
             record.record_id, record.instrument, record.source, record.source_symbol,
             p["source_timestamp"], p["receipt_timestamp"], p["first_available_timestamp"],
@@ -291,6 +394,15 @@ class ObservatoryStore:
         )
         self.connection.commit()
         return cursor.rowcount == 1
+
+    def latest_successful_run(self, provider: str) -> datetime | None:
+        row = self.connection.execute(
+            """SELECT started_at FROM collection_runs WHERE provider=? AND status='SUCCESS'
+            ORDER BY started_at DESC LIMIT 1""", (provider,),
+        ).fetchone()
+        if row is None:
+            return None
+        return datetime.fromisoformat(str(row["started_at"]))
 
     def observations(self, *, instrument: str | None = None,
                      start: datetime | None = None, end: datetime | None = None,
@@ -430,7 +542,7 @@ class ObservatoryStore:
             for horizon in sorted(set(horizons_seconds)):
                 if horizon <= 0:
                     raise ValueError("outcome horizons must be positive")
-                matures = datetime.fromtimestamp(observed_at.timestamp() + horizon, tz=timezone.utc)
+                matures = datetime.fromtimestamp(observed_at.timestamp() + horizon, tz=UTC)
                 conn.execute(
                     "INSERT INTO prospective_outcomes VALUES(?,?,?,'PENDING',NULL,NULL,NULL,'{}')",
                     (event_id, horizon, iso(matures)),
@@ -467,7 +579,8 @@ class ObservatoryStore:
         self._write_guard()
         self.connection.execute(
             """INSERT INTO service_heartbeats VALUES(?,?,?,?,?,?) ON CONFLICT(service_id)
-            DO UPDATE SET process_id=excluded.process_id,heartbeat_at=excluded.heartbeat_at,
+            DO UPDATE SET process_id=excluded.process_id,started_at=excluded.started_at,
+            heartbeat_at=excluded.heartbeat_at,
             state=excluded.state,metrics_json=excluded.metrics_json""",
             (service_id, process_id, iso(started_at), iso(heartbeat_at), state, _json(metrics)),
         )
@@ -546,4 +659,4 @@ class ObservatoryStore:
         return target
 
 
-__all__ = ["ObservatoryStore", "SCHEMA_VERSION"]
+__all__ = ["SCHEMA_VERSION", "ObservatoryStore"]

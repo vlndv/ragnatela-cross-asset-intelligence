@@ -1,0 +1,347 @@
+"""Bounded, read-only live providers for the R3 observatory.
+
+Only explicitly allow-listed HTTPS GET endpoints are reachable from this
+module.  It contains no account-state, order, trade, or position routes.
+"""
+
+from __future__ import annotations
+
+import csv
+import http.client
+import json
+import ssl
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from decimal import Decimal, InvalidOperation
+from hashlib import sha256
+from io import StringIO
+from typing import Any, ClassVar
+from uuid import uuid4
+
+from ragnatela.observatory_contracts import (
+    DataQuality,
+    MarketStatus,
+    ObservationRecord,
+    iso,
+    utc,
+)
+from ragnatela.observatory_providers import ProviderBatch
+
+OANDA_PRACTICE_HOST = "api-fxpractice.oanda.com"
+FEDERAL_RESERVE_HOST = "www.federalreserve.gov"
+H10_PACKAGE = "122e3bcb627e8e53f1bf72a1a09cfb81"
+H15_PACKAGE = "bf17364827e38702b42a58cf8eaa3f78"
+
+
+class ReadOnlyTransportError(RuntimeError):
+    pass
+
+
+def _urlencode(values: Mapping[str, str]) -> str:
+    """Encode the restricted ASCII query vocabulary without a URL framework."""
+    safe = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
+    def quote(value: str) -> str:
+        return "".join(chr(byte) if byte in safe else f"%{byte:02X}" for byte in value.encode("utf-8"))
+    return "&".join(f"{quote(key)}={quote(value)}" for key, value in sorted(values.items()))
+
+
+@dataclass(slots=True)
+class ReadOnlyHttpsTransport:
+    """Minimal HTTPS GET transport with a redacted request ledger."""
+
+    provider: str
+    allowed_host: str
+    allowed_paths: frozenset[str]
+    timeout_seconds: float = 10.0
+    maximum_bytes: int = 2_000_000
+    authorization: str | None = None
+    user_agent: str = "RAGNATELA-R3/1.0 (read-only research)"
+    _ledger: list[dict[str, Any]] = field(default_factory=list, init=False, repr=False)
+
+    def get(self, path: str, query: Mapping[str, str], *, endpoint_class: str,
+            retry_count: int = 0) -> tuple[bytes, int]:
+        if path not in self.allowed_paths:
+            raise ReadOnlyTransportError("endpoint is not in the read-only allow-list")
+        if self.timeout_seconds <= 0 or self.maximum_bytes <= 0:
+            raise ValueError("transport limits must be positive")
+        target = f"{path}?{_urlencode(query)}"
+        headers = {"Accept": "application/json,text/csv", "User-Agent": self.user_agent}
+        if self.authorization:
+            headers["Authorization"] = self.authorization
+        started = datetime.now(UTC)
+        status: int | None = None
+        payload = b""
+        outcome = "FAILED"
+        rate_limit = "NOT_OBSERVED"
+        details: dict[str, Any] = {}
+        try:
+            connection = http.client.HTTPSConnection(
+                self.allowed_host, timeout=self.timeout_seconds, context=ssl.create_default_context(),
+            )
+            try:
+                connection.request("GET", target, headers=headers)
+                response = connection.getresponse()
+                status = int(response.status)
+                rate_limit = "OBSERVED" if status == 429 else "NOT_OBSERVED"
+                payload = response.read(self.maximum_bytes + 1)
+                if len(payload) > self.maximum_bytes:
+                    raise ReadOnlyTransportError("response exceeded bounded byte budget")
+                if status >= 400:
+                    raise ReadOnlyTransportError(f"provider returned HTTP {status}")
+                if 300 <= status < 400:
+                    raise ReadOnlyTransportError("provider redirect rejected")
+                outcome = "SUCCESS"
+            finally:
+                connection.close()
+        except (http.client.HTTPException, TimeoutError, OSError) as exc:
+            details = {"error_type": type(exc).__name__}
+            raise ReadOnlyTransportError("provider request failed") from exc
+        finally:
+            finished = datetime.now(UTC)
+            identity = {
+                "provider": self.provider, "endpoint_class": endpoint_class,
+                "started_at": iso(started), "finished_at": iso(finished),
+                "nonce": uuid4().hex,
+            }
+            self._ledger.append({
+                "request_id": sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest(),
+                "provider": self.provider,
+                "endpoint_class": endpoint_class,
+                "http_method": "GET",
+                "started_at": iso(started),
+                "finished_at": iso(finished),
+                "outcome": outcome,
+                "status_code": status,
+                "record_count": 0,
+                "bytes_received": len(payload),
+                "retry_count": retry_count,
+                "rate_limit_state": rate_limit,
+                "estimated_expenditure_usd": "0",
+                "data_quality": "PENDING_PARSE" if outcome == "SUCCESS" else "UNAVAILABLE",
+                "details": details,
+            })
+        return payload, status or 0
+
+    def finish_request(self, *, record_count: int, data_quality: str) -> None:
+        if not self._ledger:
+            raise RuntimeError("no request is awaiting parse status")
+        self._ledger[-1]["record_count"] = record_count
+        self._ledger[-1]["data_quality"] = data_quality
+
+    def drain_request_ledger(self) -> tuple[dict[str, Any], ...]:
+        records = tuple(self._ledger)
+        self._ledger.clear()
+        return records
+
+
+def _parse_timestamp(value: str) -> datetime:
+    parsed = datetime.fromisoformat(value)
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
+
+
+def _decimal(value: object) -> Decimal:
+    try:
+        result = Decimal(str(value))
+    except (InvalidOperation, ValueError) as exc:
+        raise ValueError("provider returned invalid numeric text") from exc
+    if not result.is_finite():
+        raise ValueError("provider returned non-finite numeric text")
+    return result
+
+
+class OandaPracticeCandlesProvider:
+    """Completed OANDA practice M5 candles with authentic M/B/A components."""
+
+    provider_id = "OANDA_PRACTICE_CANDLES"
+    minimum_interval_seconds = 60.0
+    mappings: ClassVar[dict[str, str]] = {"XAU_USD": "XAUUSD", "XAG_USD": "XAGUSD"}
+
+    def __init__(self, token: str, *, count: int = 48,
+                 transport: ReadOnlyHttpsTransport | None = None,
+                 clock: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
+        if not token or token != token.strip():
+            raise ValueError("OANDA token must be supplied through secure configuration")
+        if not 1 <= count <= 500:
+            raise ValueError("OANDA candle request count must be bounded")
+        self.count = count
+        self.clock = clock
+        self.transport = transport or ReadOnlyHttpsTransport(
+            provider=self.provider_id,
+            allowed_host=OANDA_PRACTICE_HOST,
+            allowed_paths=frozenset(f"/v3/instruments/{symbol}/candles" for symbol in self.mappings),
+            authorization=f"Bearer {token}",
+        )
+
+    def collect(self, *, cursor: str | None, as_of: datetime, run_id: str) -> ProviderBatch:
+        cutoff = utc(as_of)
+        state = json.loads(cursor) if cursor else {}
+        latest = dict(state.get("latest", {}))
+        observations: list[ObservationRecord] = []
+        statuses: list[str] = []
+        for symbol, canonical in self.mappings.items():
+            payload, _ = self.transport.get(
+                f"/v3/instruments/{symbol}/candles",
+                {"count": str(self.count), "granularity": "M5", "price": "MBA", "smooth": "false"},
+                endpoint_class=f"INSTRUMENT_CANDLES_{symbol}",
+            )
+            document = json.loads(payload)
+            candles = document.get("candles")
+            if not isinstance(candles, list):
+                raise TypeError("OANDA response does not contain a candle list")
+            parsed = 0
+            for candle in candles:
+                if not candle.get("complete"):
+                    continue
+                source_time = _parse_timestamp(str(candle["time"]))
+                if source_time > cutoff:
+                    continue
+                mid = candle.get("mid") or {}
+                bid = candle.get("bid") or {}
+                ask = candle.get("ask") or {}
+                if not all(component.get("c") is not None for component in (mid, bid, ask)):
+                    raise ValueError("OANDA MBA candle is incomplete")
+                signature = sha256(json.dumps(candle, sort_keys=True).encode()).hexdigest()
+                key = source_time.isoformat()
+                if latest.get(symbol, {}).get(key) == signature:
+                    continue
+                receipt = utc(self.clock())
+                freshness = max(0, int((receipt - source_time).total_seconds()))
+                quality = DataQuality.QUALIFIED if freshness <= 900 else DataQuality.STALE
+                status = MarketStatus.OPEN if freshness <= 900 else MarketStatus.CLOSED
+                observations.append(ObservationRecord(
+                    instrument=canonical, source=self.provider_id, source_symbol=symbol,
+                    source_timestamp=source_time, receipt_timestamp=receipt,
+                    first_available_timestamp=receipt, timeframe="M5",
+                    price_basis="MID_CANDLE_WITH_BID_ASK_CLOSE", value=_decimal(mid["c"]),
+                    unit="USD_PER_TROY_OUNCE", currency="USD",
+                    bid=_decimal(bid["c"]), ask=_decimal(ask["c"]),
+                    open=_decimal(mid["o"]), high=_decimal(mid["h"]),
+                    low=_decimal(mid["l"]), close=_decimal(mid["c"]),
+                    volume=_decimal(candle.get("volume", 0)), market_status=status,
+                    freshness_seconds=freshness, quality=quality,
+                    quality_flags=(
+                        "COMPLETED_CANDLE", "CANDLE_TIMESTAMP_IS_INTERVAL_START",
+                        "VOLUME_IS_PROVIDER_PRICE_COUNT_NOT_CENTRALIZED_VOLUME",
+                        "MID_NOT_EXECUTABLE_PRICE", "RETROSPECTIVELY_RECOVERED",
+                    ), collection_run_id=run_id,
+                ))
+                latest.setdefault(symbol, {})[key] = signature
+                parsed += 1
+            self.transport.finish_request(
+                record_count=parsed, data_quality="QUALIFIED" if parsed else "NO_CHANGE",
+            )
+            statuses.append("AVAILABLE" if candles else "UNAVAILABLE")
+        compact = {
+            symbol: dict(sorted(values.items())[-self.count:])
+            for symbol, values in latest.items()
+        }
+        closed = bool(observations) and all(row.market_status is MarketStatus.CLOSED for row in observations)
+        return ProviderBatch(
+            provider_id=self.provider_id, observations=tuple(observations),
+            next_cursor=json.dumps({"latest": compact}, sort_keys=True, separators=(",", ":")),
+            source_status="CLOSED" if closed else ("AVAILABLE" if "AVAILABLE" in statuses else "UNAVAILABLE"),
+            gap_reason="MARKET_CLOSED" if closed else None,
+        )
+
+    def drain_request_ledger(self) -> tuple[dict[str, Any], ...]:
+        return self.transport.drain_request_ledger()
+
+
+class FederalReserveDdpProvider:
+    """Official delayed daily H.10/H.15 observations from the Board DDP."""
+
+    minimum_interval_seconds = 21_600.0
+
+    def __init__(self, release: str, *, transport: ReadOnlyHttpsTransport | None = None,
+                 last_observations: int = 20,
+                 clock: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
+        if release not in {"H10", "H15"}:
+            raise ValueError("only qualified H10 and H15 releases are supported")
+        self.release = release
+        self.provider_id = f"FEDERAL_RESERVE_BOARD_{release}"
+        self.package = H10_PACKAGE if release == "H10" else H15_PACKAGE
+        self.last_observations = last_observations
+        self.clock = clock
+        self.series = ({"JRXWTFB_N.B": ("USD_INDEX_PROXY_FED_BROAD", "INDEX_1997_JAN_100")}
+                       if release == "H10" else {
+                           "RIFLGFCY02_N.B": ("US02Y", "PERCENT_PER_YEAR"),
+                           "RIFLGFCY10_N.B": ("US10Y", "PERCENT_PER_YEAR"),
+                       })
+        self.transport = transport or ReadOnlyHttpsTransport(
+            provider=self.provider_id, allowed_host=FEDERAL_RESERVE_HOST,
+            allowed_paths=frozenset({"/datadownload/Output.aspx"}),
+        )
+
+    def collect(self, *, cursor: str | None, as_of: datetime, run_id: str) -> ProviderBatch:
+        cutoff = utc(as_of)
+        payload, _ = self.transport.get(
+            "/datadownload/Output.aspx",
+            {
+                "rel": self.release, "series": self.package, "lastObs": str(self.last_observations),
+                "from": "", "to": "", "filetype": "csv", "label": "include",
+                "layout": "seriescolumn",
+            }, endpoint_class=f"DDP_{self.release}_DAILY",
+        )
+        rows = list(csv.reader(StringIO(payload.decode("utf-8-sig"))))
+        header_index = next((index for index, row in enumerate(rows) if row and row[0] == "Time Period"), None)
+        if header_index is None:
+            raise ValueError("Federal Reserve CSV lacks Time Period header")
+        header = rows[header_index]
+        indexes = {name: header.index(name) for name in self.series}
+        previous = json.loads(cursor).get("values", {}) if cursor else {}
+        current = dict(previous)
+        observations: list[ObservationRecord] = []
+        missing_dates = 0
+        receipt = utc(self.clock())
+        for row in rows[header_index + 1:]:
+            if not row or not row[0]:
+                continue
+            source_time = datetime.fromisoformat(row[0]).replace(tzinfo=UTC)
+            if source_time > cutoff:
+                continue
+            for source_symbol, (instrument, unit) in self.series.items():
+                raw = row[indexes[source_symbol]].strip()
+                if raw in {"", "ND"}:
+                    missing_dates += 1
+                    continue
+                key = f"{source_symbol}:{row[0]}"
+                revision = key in previous and previous[key] != raw
+                if previous.get(key) == raw:
+                    continue
+                flags = [
+                    "DELAYED_OFFICIAL_DAILY_SERIES", "FIRST_AVAILABLE_CONSERVATIVELY_SET_TO_RECEIPT",
+                    "NOT_INTRADAY", "FEDERAL_RESERVE_BOARD_SOURCE",
+                ]
+                if revision:
+                    flags.append("REVISION_OBSERVED")
+                observations.append(ObservationRecord(
+                    instrument=instrument, source=self.provider_id, source_symbol=source_symbol,
+                    source_timestamp=source_time, receipt_timestamp=receipt,
+                    first_available_timestamp=receipt, timeframe="D1", price_basis="OFFICIAL_DAILY_VALUE",
+                    value=_decimal(raw), unit=unit, currency=None, market_status=MarketStatus.UNKNOWN,
+                    freshness_seconds=max(0, int((receipt - source_time).total_seconds())),
+                    quality=DataQuality.PARTIAL, quality_flags=tuple(flags), collection_run_id=run_id,
+                ))
+                current[key] = raw
+        self.transport.finish_request(
+            record_count=len(observations), data_quality="PARTIAL_DELAYED_OFFICIAL",
+        )
+        compact = dict(sorted(current.items())[-(self.last_observations * len(self.series)):])
+        return ProviderBatch(
+            provider_id=self.provider_id, observations=tuple(observations),
+            next_cursor=json.dumps({"values": compact}, sort_keys=True, separators=(",", ":")),
+            source_status="AVAILABLE", gap_reason=("OFFICIAL_ND_ROWS_PRESENT" if missing_dates else None),
+        )
+
+    def drain_request_ledger(self) -> tuple[dict[str, Any], ...]:
+        return self.transport.drain_request_ledger()
+
+
+__all__ = [
+    "FEDERAL_RESERVE_HOST", "H10_PACKAGE", "H15_PACKAGE", "OANDA_PRACTICE_HOST",
+    "FederalReserveDdpProvider", "OandaPracticeCandlesProvider", "ReadOnlyHttpsTransport",
+    "ReadOnlyTransportError",
+]

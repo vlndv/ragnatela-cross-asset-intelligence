@@ -2,19 +2,20 @@
 
 from __future__ import annotations
 
-from contextlib import ExitStack
-from dataclasses import dataclass
-from datetime import datetime, timezone
-from hashlib import sha256
 import json
 import os
-from pathlib import Path
 import shutil
 import signal
 import sys
 import threading
 import time
-from typing import Callable, Iterable
+from collections.abc import Callable, Iterable
+from contextlib import ExitStack
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from hashlib import sha256
+from pathlib import Path
+from typing import Protocol, Self
 from uuid import uuid4
 
 from ragnatela.canonical import canonical_json_bytes
@@ -25,11 +26,15 @@ from ragnatela.observatory_storage import ObservatoryStore
 
 
 def now_utc() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class ActiveLeaseError(RuntimeError):
     pass
+
+
+class CycleProcessor(Protocol):
+    def process(self, store: ObservatoryStore, *, as_of: datetime) -> dict[str, object]: ...
 
 
 class ProcessLease:
@@ -71,7 +76,7 @@ class ProcessLease:
         except FileExistsError:
             try:
                 current = json.loads(self.path.read_text(encoding="utf-8"))
-                heartbeat = datetime.fromisoformat(current["heartbeat_at"].replace("Z", "+00:00"))
+                heartbeat = datetime.fromisoformat(current["heartbeat_at"])
             except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
                 raise ActiveLeaseError("lease exists but cannot be verified") from exc
             if (now - heartbeat).total_seconds() <= self.stale_seconds:
@@ -104,7 +109,7 @@ class ProcessLease:
         finally:
             self.acquired = False
 
-    def __enter__(self) -> "ProcessLease":
+    def __enter__(self) -> Self:
         self.acquire()
         return self
 
@@ -200,12 +205,14 @@ class CollectorService:
     service_id = "RAGNATELA_COLLECTOR"
 
     def __init__(self, config: ObservatoryConfig, providers: Iterable[ObservatoryProvider], *,
+                 processor: CycleProcessor | None = None,
                  clock: Callable[[], datetime] = now_utc,
                  sleeper: Callable[[float], None] = time.sleep) -> None:
         self.config = config
         self.providers = tuple(providers)
         self.clock = clock
         self.sleeper = sleeper
+        self.processor = processor
         self.started_at = clock()
         self.stop_event = threading.Event()
         self.breakers = {
@@ -214,6 +221,21 @@ class CollectorService:
             ) for provider in self.providers
         }
         self.last_collection: dict[str, datetime] = {}
+
+    @staticmethod
+    def _persist_request_ledger(store: ObservatoryStore, provider: ObservatoryProvider,
+                                *, retry_count: int, failed: bool = False) -> None:
+        drain = getattr(provider, "drain_request_ledger", None)
+        if drain is None:
+            return
+        for entry in drain():
+            request = dict(entry)
+            request["retry_count"] = retry_count
+            if failed and request.get("data_quality") == "PENDING_PARSE":
+                request["data_quality"] = "REJECTED_PARSE"
+                if request.get("outcome") == "SUCCESS":
+                    request["outcome"] = "FAILED_VALIDATION"
+            store.record_provider_request(request)
 
     def request_stop(self) -> None:
         self.stop_event.set()
@@ -227,7 +249,7 @@ class CollectorService:
         breaker = self.breakers[provider.provider_id]
         if not breaker.allow(as_of):
             return {"status": "CIRCUIT_OPEN", "inserted": 0, "duplicates": 0, "failures": 0}
-        previous = self.last_collection.get(provider.provider_id)
+        previous = self.last_collection.get(provider.provider_id) or store.latest_successful_run(provider.provider_id)
         if previous and (as_of - previous).total_seconds() < provider.minimum_interval_seconds:
             return {"status": "RATE_LIMITED", "inserted": 0, "duplicates": 0, "failures": 0}
         run_id = uuid4().hex
@@ -237,7 +259,9 @@ class CollectorService:
         for attempt in range(self.config.reconnect_attempts + 1):
             try:
                 batch = provider.collect(cursor=cursor, as_of=as_of, run_id=run_id)
-                records = validate_batch(batch, as_of=as_of)
+                validation_time = max(as_of, self.clock())
+                records = validate_batch(batch, as_of=validation_time)
+                self._persist_request_ledger(store, provider, retry_count=attempt)
                 inserted = 0
                 duplicates = 0
                 for record in records:
@@ -262,7 +286,8 @@ class CollectorService:
                 breaker.success()
                 self.last_collection[provider.provider_id] = as_of
                 return {"status": "SUCCESS", "inserted": inserted, "duplicates": duplicates, "failures": 0}
-            except Exception as exc:  # provider boundary deliberately contains failures
+            except Exception as exc:  # noqa: BLE001 - provider boundary deliberately contains failures
+                self._persist_request_ledger(store, provider, retry_count=attempt, failed=True)
                 failure = exc
                 if attempt < self.config.reconnect_attempts:
                     self.sleeper(self.config.reconnect_base_seconds * (2 ** attempt))
@@ -282,16 +307,19 @@ class CollectorService:
 
     def run_once(self, store: ObservatoryStore, *, as_of: datetime | None = None,
                  heartbeat_state: str = "RUNNING") -> dict[str, object]:
-        moment = self.clock() if as_of is None else as_of.astimezone(timezone.utc)
+        moment = self.clock() if as_of is None else as_of.astimezone(UTC)
         results = {
             provider.provider_id: self.collect_provider(store, provider, as_of=moment)
             for provider in self.providers
         }
+        processing_time = max(moment, self.clock())
+        processing = (self.processor.process(store, as_of=processing_time)
+                      if self.processor else {"status": "DISABLED"})
         store.heartbeat(
             service_id=self.service_id, process_id=os.getpid(), started_at=self.started_at,
             heartbeat_at=self.clock(), state=heartbeat_state, metrics=resource_metrics(self.config, store=store),
         )
-        return {"as_of": iso(moment), "providers": results}
+        return {"as_of": iso(moment), "providers": results, "processing": processing}
 
     def run_forever(self) -> None:
         self.config.ensure_directories()

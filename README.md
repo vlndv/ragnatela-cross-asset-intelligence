@@ -11,8 +11,8 @@ The certified numerical boundary is based on RAGNATELA V1 commit
 electronically executed in the authenticated project conversation. Apache-2.0 is
 applied to original project material the declarant has authority to license. Board
 of Governors source facts retain their separate public-domain treatment and
-attribution. The first public commit remains pending exact approval of the final
-licensed tree; no commit has yet been pushed to the destination repository.
+attribution. The Apache-2.0 V1 baseline is published; R3 live-provider work remains
+isolated on its research branch and is not merged into `main`.
 
 ## Scope
 
@@ -31,11 +31,16 @@ Implemented and source-derived:
 - deterministic historical playback and research retrieval;
 - an optional eight-screen Textual terminal dashboard;
 - optional Parquet export and DuckDB read-only research queries.
+- explicitly configured OANDA practice completed M5 candle collection for XAUUSD
+  and XAGUSD, including authentic bid/ask/mid components;
+- delayed official Federal Reserve Board H.10 broad-dollar and H.15 nominal
+  two-/ten-year yield collection with conservative availability timestamps;
+- a redacted durable network-request ledger and synchronized live relationship processing.
 
 Not implemented or qualified:
 
-- qualified live network providers, broker/execution routes, portfolio/risk decisions;
-- DXY, SPX, Nasdaq, VIX, MOVE, oil or derived GSR/curve live sources;
+- broker/execution routes, portfolio/risk decisions, or OANDA account-state access;
+- ICE DXY, SPX, Nasdaq, VIX, MOVE, oil, COMEX GC or a qualified real-yield source;
 - predictive lead-lag claims, causal forecasts, confidence percentages;
 - production deployment or trading authorization.
 
@@ -95,6 +100,20 @@ Continuous mode is `ragnatela observatory-run`. No live provider is enabled by
 default, so an unconfigured service records health without inventing observations.
 Automatic startup is not installed by this repository; an owner-reviewed service
 definition can be generated with `ragnatela service-spec`.
+
+Live providers require explicit process configuration:
+
+```text
+RAGNATELA_ENABLE_OANDA_PRACTICE=true
+RAGNATELA_OANDA_API_TOKEN=<secret supplied outside Git>
+RAGNATELA_ENABLE_FEDERAL_RESERVE_H10=true
+RAGNATELA_ENABLE_FEDERAL_RESERVE_H15=true
+```
+
+OANDA raw data is licensed for internal use and must not be redistributed. The
+Board broad dollar index is not ICE DXY, and Board daily releases are not intraday
+quotes. See `docs/r3/RAGNATELA_PROVIDER_QUALIFICATION.md` and the R3 operator
+evidence before enabling collection.
 
 See `docs/r2/RAGNATELA_TERMINAL_DASHBOARD_GUIDE.md` and
 `docs/r2/RAGNATELA_24_7_SERVICE_SPEC.md` for implemented commands and limitations.

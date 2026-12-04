@@ -11,27 +11,33 @@ from ragnatela.observatory_contracts import DataQuality, ObservationRecord, utc
 
 
 class ProviderQualification(str, Enum):
+    LIVE_STREAM_QUALIFIED = "LIVE_STREAM_QUALIFIED"
+    CURRENT_PERIODIC_QUALIFIED = "CURRENT_PERIODIC_QUALIFIED"
+    DELAYED_OFFICIAL_QUALIFIED = "DELAYED_OFFICIAL_QUALIFIED"
     HISTORICAL_FIXTURE_QUALIFIED = "HISTORICAL_FIXTURE_QUALIFIED"
+    OFFLINE_FIXTURE_ONLY = "OFFLINE_FIXTURE_ONLY"
     AUTHORIZED_LOCAL_ADAPTER_UNCONFIGURED = "AUTHORIZED_LOCAL_ADAPTER_UNCONFIGURED"
-    UNAVAILABLE = "UNAVAILABLE"
+    SOURCE_UNAVAILABLE = "SOURCE_UNAVAILABLE"
+    RIGHTS_NOT_QUALIFIED = "RIGHTS_NOT_QUALIFIED"
+    PROVIDER_BLOCKED = "PROVIDER_BLOCKED"
 
 
 ASSET_UNIVERSE: dict[str, dict[str, str]] = {
-    "XAUUSD": {"status": ProviderQualification.AUTHORIZED_LOCAL_ADAPTER_UNCONFIGURED.value, "source": "OANDA_EXTERNAL_LOCAL_STORE"},
-    "XAGUSD": {"status": ProviderQualification.AUTHORIZED_LOCAL_ADAPTER_UNCONFIGURED.value, "source": "OANDA_EXTERNAL_LOCAL_STORE"},
-    "USD_INDEX_PROXY_FED_BROAD": {"status": ProviderQualification.HISTORICAL_FIXTURE_QUALIFIED.value, "source": "FEDERAL_RESERVE_BOARD_H10"},
-    "US02Y": {"status": ProviderQualification.HISTORICAL_FIXTURE_QUALIFIED.value, "source": "FEDERAL_RESERVE_BOARD_H15"},
-    "US10Y": {"status": ProviderQualification.HISTORICAL_FIXTURE_QUALIFIED.value, "source": "FEDERAL_RESERVE_BOARD_H15"},
-    "US10Y_REAL": {"status": ProviderQualification.HISTORICAL_FIXTURE_QUALIFIED.value, "source": "FEDERAL_RESERVE_BOARD_H15"},
-    "SP500": {"status": ProviderQualification.UNAVAILABLE.value, "source": "NONE"},
-    "NASDAQ100": {"status": ProviderQualification.UNAVAILABLE.value, "source": "NONE"},
-    "VIX": {"status": ProviderQualification.UNAVAILABLE.value, "source": "NONE"},
-    "MOVE": {"status": ProviderQualification.UNAVAILABLE.value, "source": "NONE"},
-    "WTI": {"status": ProviderQualification.UNAVAILABLE.value, "source": "NONE"},
-    "BRENT": {"status": ProviderQualification.UNAVAILABLE.value, "source": "NONE"},
-    "COMEX_GC": {"status": ProviderQualification.UNAVAILABLE.value, "source": "NONE"},
-    "GOLD_SILVER_RATIO": {"status": ProviderQualification.UNAVAILABLE.value, "source": "DERIVED_REQUIRES_XAUUSD_XAGUSD"},
-    "US10Y_US02Y_SPREAD": {"status": ProviderQualification.HISTORICAL_FIXTURE_QUALIFIED.value, "source": "DERIVED_FROM_FEDERAL_RESERVE_BOARD_H15"},
+    "XAUUSD": {"status": ProviderQualification.CURRENT_PERIODIC_QUALIFIED.value, "source": "OANDA_PRACTICE_CANDLES"},
+    "XAGUSD": {"status": ProviderQualification.CURRENT_PERIODIC_QUALIFIED.value, "source": "OANDA_PRACTICE_CANDLES"},
+    "USD_INDEX_PROXY_FED_BROAD": {"status": ProviderQualification.DELAYED_OFFICIAL_QUALIFIED.value, "source": "FEDERAL_RESERVE_BOARD_H10"},
+    "US02Y": {"status": ProviderQualification.DELAYED_OFFICIAL_QUALIFIED.value, "source": "FEDERAL_RESERVE_BOARD_H15"},
+    "US10Y": {"status": ProviderQualification.DELAYED_OFFICIAL_QUALIFIED.value, "source": "FEDERAL_RESERVE_BOARD_H15"},
+    "US10Y_REAL": {"status": ProviderQualification.SOURCE_UNAVAILABLE.value, "source": "NONE"},
+    "SP500": {"status": ProviderQualification.SOURCE_UNAVAILABLE.value, "source": "NONE"},
+    "NASDAQ100": {"status": ProviderQualification.SOURCE_UNAVAILABLE.value, "source": "NONE"},
+    "VIX": {"status": ProviderQualification.SOURCE_UNAVAILABLE.value, "source": "NONE"},
+    "MOVE": {"status": ProviderQualification.SOURCE_UNAVAILABLE.value, "source": "NONE"},
+    "WTI": {"status": ProviderQualification.SOURCE_UNAVAILABLE.value, "source": "NONE"},
+    "BRENT": {"status": ProviderQualification.SOURCE_UNAVAILABLE.value, "source": "NONE"},
+    "COMEX_GC": {"status": ProviderQualification.SOURCE_UNAVAILABLE.value, "source": "NONE"},
+    "GOLD_SILVER_RATIO": {"status": ProviderQualification.CURRENT_PERIODIC_QUALIFIED.value, "source": "DERIVED_REQUIRES_XAUUSD_XAGUSD"},
+    "US10Y_US02Y_SPREAD": {"status": ProviderQualification.DELAYED_OFFICIAL_QUALIFIED.value, "source": "DERIVED_FROM_FEDERAL_RESERVE_BOARD_H15"},
 }
 
 

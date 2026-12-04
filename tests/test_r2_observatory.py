@@ -123,7 +123,7 @@ def test_pre_release_schema_zero_migrates_deterministically(tmp_path: Path) -> N
     with ObservatoryStore(path) as store:
         assert store.connection.execute(
             "SELECT value FROM schema_meta WHERE key='schema_version'"
-        ).fetchone()[0] == "1"
+        ).fetchone()[0] == "2"
 
 
 def test_process_lease_is_exclusive_and_stale_recovery_is_explicit(tmp_path: Path) -> None:
@@ -437,9 +437,11 @@ def test_observatory_modules_contain_no_broker_execution_route() -> None:
 
 def test_service_specs_are_generated_but_not_installed(tmp_path: Path) -> None:
     executable = tmp_path / "ragnatela.exe"
-    windows = windows_task_xml(executable=executable, state_root=tmp_path)
+    windows = windows_task_xml(executable=executable, state_root=tmp_path, principal_id="S-1-5-21-1000")
     linux = linux_systemd_unit(executable=executable, state_root=tmp_path)
-    assert "BootTrigger" in windows and "IgnoreNew" in windows and "S-1-5-18" in windows
+    assert "BootTrigger" in windows and "IgnoreNew" in windows and "S-1-5-21-1000" in windows
     assert "observatory-run" in windows
     assert "Restart=on-failure" in linux and "NoNewPrivileges=true" in linux
     assert not list(tmp_path.glob("*.xml"))
+    with pytest.raises(ValueError, match="LocalSystem"):
+        windows_task_xml(executable=executable, state_root=tmp_path, principal_id="S-1-5-18")

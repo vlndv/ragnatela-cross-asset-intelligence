@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import datetime, timezone
-from enum import Enum
 import json
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from enum import Enum
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 from ragnatela.observatory_contracts import iso
 from ragnatela.observatory_providers import ASSET_UNIVERSE
@@ -46,7 +46,7 @@ class DashboardController:
 
 
 class DashboardReader:
-    def __init__(self, database_path: Path, *, clock=lambda: datetime.now(timezone.utc)) -> None:
+    def __init__(self, database_path: Path, *, clock=lambda: datetime.now(UTC)) -> None:
         self.database_path = Path(database_path).resolve()
         self.clock = clock
 
@@ -66,7 +66,18 @@ class DashboardReader:
             latest: dict[str, dict[str, Any]] = {}
             for row in observations:
                 latest[str(row["instrument"])] = row
-            return {"screen": screen.value, "as_of": iso(moment), "assets": ASSET_UNIVERSE, "latest": latest}
+            assets = {name: dict(details) for name, details in ASSET_UNIVERSE.items()}
+            for name, details in assets.items():
+                row = latest.get(name)
+                if row is None:
+                    details["display_status"] = "UNAVAILABLE"
+                    continue
+                source_time = datetime.fromisoformat(row["source_timestamp"])
+                age = max(0, int((moment - source_time).total_seconds()))
+                threshold = 900 if row["timeframe"] == "M5" else 259_200
+                details["display_status"] = "STALE" if age > threshold else row["quality"]
+                details["age_seconds"] = age
+            return {"screen": screen.value, "as_of": iso(moment), "assets": assets, "latest": latest}
         kind = {
             DashboardScreen.CORRELATIONS: "CORRELATION",
             DashboardScreen.DIVERGENCES: "DIVERGENCE",
@@ -82,9 +93,13 @@ class DashboardReader:
             documents = self._read(lambda store: store.search_documents("RAGNATELA", limit=20)) or []
             return {"screen": screen.value, "as_of": iso(moment), "documents": documents,
                     "instruction": "Use `ragnatela research --question ... --as-of ...` for deterministic calculations."}
-        status = self._read(lambda store: store.service_status())
+        combined = self._read(lambda store: {
+            "service": store.service_status(),
+            "requests": store.provider_requests(limit=50),
+            "gaps": store.gaps(limit=50),
+        })
         return {"screen": screen.value, "as_of": iso(moment), "sources": ASSET_UNIVERSE,
-                "service": status or {"state": "NO_DATABASE"}}
+                **(combined or {"service": {"state": "NO_DATABASE"}, "requests": [], "gaps": []})}
 
 
 def render_graph(graph: dict[str, Any]) -> str:
@@ -128,7 +143,7 @@ def create_textual_app(database_path: Path):
     class RagnatelaDashboard(App):
         TITLE = "RAGNATELA — Cross-Asset Observatory"
         SUB_TITLE = "Read-only research dashboard"
-        BINDINGS = [
+        BINDINGS: ClassVar[list[Binding]] = [
             *[Binding(str(index), f"screen_{index}", screen.value) for index, screen in enumerate(SCREENS, 1)],
             Binding("left", "previous_screen", "Previous"),
             Binding("right", "next_screen", "Next"),
@@ -177,6 +192,12 @@ def run_dashboard(database_path: Path) -> None:
 
 
 __all__ = [
-    "DashboardController", "DashboardReader", "DashboardScreen", "SCREENS",
-    "create_textual_app", "render_graph", "render_snapshot", "run_dashboard",
+    "SCREENS",
+    "DashboardController",
+    "DashboardReader",
+    "DashboardScreen",
+    "create_textual_app",
+    "render_graph",
+    "render_snapshot",
+    "run_dashboard",
 ]
