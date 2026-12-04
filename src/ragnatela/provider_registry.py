@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from os import environ
 
+from ragnatela.credential_config import load_oanda_credential
 from ragnatela.live_providers import FederalReserveDdpProvider, OandaPracticeCandlesProvider
 from ragnatela.observatory_providers import ObservatoryProvider
 
@@ -25,10 +26,10 @@ def configured_providers(environment: Mapping[str, str] | None = None) -> tuple[
     values = environ if environment is None else environment
     providers: list[ObservatoryProvider] = []
     if _enabled(values, "RAGNATELA_ENABLE_OANDA_PRACTICE"):
-        token = values.get("RAGNATELA_OANDA_API_TOKEN", "")
-        if not token:
-            raise ValueError("RAGNATELA_OANDA_API_TOKEN is required when OANDA is enabled")
-        providers.append(OandaPracticeCandlesProvider(token))
+        material = load_oanda_credential(values)
+        if material is None:
+            raise ValueError("RAGNATELA OANDA API TOKEN credential is required when OANDA is enabled")
+        providers.append(OandaPracticeCandlesProvider(material.value))
     if _enabled(values, "RAGNATELA_ENABLE_FEDERAL_RESERVE_H10"):
         providers.append(FederalReserveDdpProvider("H10"))
     if _enabled(values, "RAGNATELA_ENABLE_FEDERAL_RESERVE_H15"):

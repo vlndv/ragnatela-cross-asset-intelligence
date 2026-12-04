@@ -130,6 +130,21 @@ RAGNATELA_ENABLE_FEDERAL_RESERVE_H10=true
 RAGNATELA_ENABLE_FEDERAL_RESERVE_H15=true
 ```
 
+The OANDA practice credential source is explicit and fail-closed. Existing
+process-environment behavior uses
+`RAGNATELA_OANDA_CREDENTIAL_SOURCE=PROCESS_ENVIRONMENT`. On Windows, an owner
+may instead provision the exact generic Credential Manager target
+`RAGNATELA/OANDA/PRACTICE` and select
+`RAGNATELA_OANDA_CREDENTIAL_SOURCE=WINDOWS_CREDENTIAL_MANAGER`. RAGNATELA does
+not enumerate credentials or search other projects.
+
+The bounded diagnostic makes at most the two allow-listed practice-candle GETs
+and never returns a token value, prefix, suffix, or hash:
+
+```powershell
+ragnatela provider-check --provider oanda --read-only
+```
+
 OANDA raw data is licensed for internal use and must not be redistributed. The
 Board broad dollar index is not ICE DXY, and Board daily releases are not intraday
 quotes. See `docs/r3/RAGNATELA_PROVIDER_QUALIFICATION.md` and the R3 operator

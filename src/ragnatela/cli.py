@@ -23,6 +23,7 @@ from ragnatela.observatory_config import ObservatoryConfig
 from ragnatela.observatory_providers import ASSET_UNIVERSE
 from ragnatela.observatory_service import CollectorService, request_graceful_stop
 from ragnatela.observatory_storage import ObservatoryStore
+from ragnatela.provider_check import check_oanda_read_only
 from ragnatela.provider_registry import configured_providers
 from ragnatela.research_memory import answer_question
 from ragnatela.service_spec import linux_systemd_unit, windows_task_xml
@@ -65,6 +66,9 @@ def parser() -> argparse.ArgumentParser:
     commands.add_parser("observatory-status")
     commands.add_parser("observatory-stop")
     commands.add_parser("provider-health")
+    provider_check = commands.add_parser("provider-check", help="bounded secret-safe provider diagnostic")
+    provider_check.add_argument("--provider", choices=("oanda",), required=True)
+    provider_check.add_argument("--read-only", action="store_true", required=True)
     commands.add_parser("dashboard")
     inspect = commands.add_parser("inspect")
     inspect.add_argument("instrument")
@@ -168,6 +172,8 @@ def main(argv: list[str] | None = None) -> int:
                 "configured_providers": [provider.provider_id for provider in providers],
                 "recent_requests": requests,
             })
+        if args.command == "provider-check":
+            return _write(check_oanda_read_only())
         if args.command == "dashboard":
             run_dashboard(observatory.database_path)
             return 0
