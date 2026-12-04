@@ -5,6 +5,7 @@ import pytest
 from ragnatela.supervised_qualification import (
     EXPECTED_PROVIDERS,
     SupervisedSchedule,
+    _cursor_continuity,
     qualification_pass,
 )
 
@@ -58,3 +59,18 @@ def test_r5_1_pass_rejects_short_or_incomplete_provider_run() -> None:
     summary["actual_elapsed_seconds"] = 14_400
     summary["configured_provider_ids"] = ["OANDA_PRACTICE_CANDLES"]
     assert not qualification_pass(summary)
+
+
+def test_cursor_continuity_allows_checkpoint_advance_but_rejects_regression() -> None:
+    key = ("OANDA_PRACTICE_CANDLES", "DEFAULT")
+    before = {key: ('{"latest":{"XAU_USD":{"2026-12-04T16:00:00Z":"a"}}}',
+                    "2026-12-04T16:00:01Z")}
+    unchanged = {key: (before[key][0], "2026-12-04T16:01:01Z")}
+    advanced = {key: ('{"latest":{"XAU_USD":{"2026-12-04T16:05:00Z":"b"}}}',
+                      "2026-12-04T16:05:01Z")}
+    regressed = {key: ('{"latest":{"XAU_USD":{"2026-12-04T15:55:00Z":"c"}}}',
+                       "2026-12-04T16:05:01Z")}
+    assert _cursor_continuity(before, unchanged)
+    assert _cursor_continuity(before, advanced)
+    assert not _cursor_continuity(before, regressed)
+    assert not _cursor_continuity(before, {})

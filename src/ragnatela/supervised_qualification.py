@@ -114,6 +114,50 @@ def _cursor_manifest(store: ObservatoryStore) -> list[dict[str, str]]:
     )]
 
 
+def _cursor_state(store: ObservatoryStore) -> dict[tuple[str, str], tuple[str, str]]:
+    return {
+        (str(row["provider"]), str(row["stream"])): (
+            str(row["cursor"]), str(row["updated_at"])
+        )
+        for row in store.connection.execute(
+            "SELECT provider,stream,cursor,updated_at FROM provider_cursors ORDER BY provider,stream"
+        )
+    }
+
+
+def _cursor_position(provider: str, cursor: str) -> str | None:
+    try:
+        payload = json.loads(cursor)
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return None
+    if provider == "OANDA_PRACTICE_CANDLES":
+        latest = payload.get("latest", {})
+        timestamps = [timestamp for values in latest.values() for timestamp in values]
+        return max(timestamps, default=None)
+    values = payload.get("values", {})
+    dates = [key.rsplit(":", 1)[-1] for key in values]
+    return max(dates, default=None)
+
+
+def _cursor_continuity(
+    before: dict[tuple[str, str], tuple[str, str]],
+    after: dict[tuple[str, str], tuple[str, str]],
+) -> bool:
+    if not set(before).issubset(after):
+        return False
+    for key, (before_cursor, before_updated) in before.items():
+        after_cursor, after_updated = after[key]
+        if after_updated < before_updated:
+            return False
+        if before_cursor == after_cursor:
+            continue
+        before_position = _cursor_position(key[0], before_cursor)
+        after_position = _cursor_position(key[0], after_cursor)
+        if before_position is None or after_position is None or after_position < before_position:
+            return False
+    return True
+
+
 def _percentile(values: list[float], fraction: float) -> float | None:
     if not values:
         return None
@@ -299,6 +343,7 @@ def _crash_recovery(config: ObservatoryConfig, process: subprocess.Popen[bytes],
     with ObservatoryStore.open_read_only(config.database_path) as store:
         before_counts = _counts(store)
         before_cursors = _cursor_manifest(store)
+        before_cursor_state = _cursor_state(store)
         before_integrity = store.integrity_check()
     crashed_at = datetime.now(UTC)
     process.kill()
@@ -323,8 +368,13 @@ def _crash_recovery(config: ObservatoryConfig, process: subprocess.Popen[bytes],
     with ObservatoryStore.open_read_only(config.database_path) as store:
         after_counts = _counts(store)
         after_cursors = _cursor_manifest(store)
+        after_cursor_state = _cursor_state(store)
         after_integrity = store.integrity_check()
     stale_archived = bool(list(config.state_root.glob("collector.lease.json.stale.*")))
+    counts_non_decreasing = all(
+        after_counts[name] >= count for name, count in before_counts.items()
+    )
+    cursor_continuity = _cursor_continuity(before_cursor_state, after_cursor_state)
     return recovered, {
         "evidence_type": "FORCED_TERMINATION_OF_VERIFIED_R5_1_COLLECTOR",
         "crashed_at": iso(crashed_at),
@@ -334,14 +384,17 @@ def _crash_recovery(config: ObservatoryConfig, process: subprocess.Popen[bytes],
         "stale_lease_archived": stale_archived,
         "before_counts": before_counts,
         "after_counts": after_counts,
-        "cursor_manifest_preserved": before_cursors == after_cursors,
+        "counts_non_decreasing": counts_non_decreasing,
+        "before_cursor_manifest": before_cursors,
+        "after_cursor_manifest": after_cursors,
+        "cursor_continuity": cursor_continuity,
         "integrity_before": before_integrity,
         "integrity_after": after_integrity,
         "stale_checked_at": iso(stale_checked_at),
         "stale_health_status": stale_health,
         "duration_seconds": round(time.monotonic() - started, 6),
-        "pass": active_rejected and stale_archived and before_counts == after_counts
-                and before_cursors == after_cursors and before_integrity == after_integrity == "ok",
+        "pass": active_rejected and stale_archived and counts_non_decreasing
+                and cursor_continuity and before_integrity == after_integrity == "ok",
     }
 
 
