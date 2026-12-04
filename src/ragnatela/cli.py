@@ -27,6 +27,7 @@ from ragnatela.provider_check import check_oanda_read_only
 from ragnatela.provider_registry import configured_providers
 from ragnatela.research_memory import answer_question
 from ragnatela.service_spec import linux_systemd_unit, windows_task_xml
+from ragnatela.supervised_qualification import SupervisedSchedule, run_supervised_qualification
 from ragnatela.temporal_graph import TemporalGraph
 from ragnatela.terminal_dashboard import run_dashboard
 
@@ -63,6 +64,14 @@ def parser() -> argparse.ArgumentParser:
     endurance.add_argument("--authorization", required=True)
     endurance.add_argument("--state-root", required=True)
     endurance.add_argument("--evidence-root", required=True)
+    qualification = commands.add_parser(
+        "qualification-run", help="run the fixed R5.1 supervised qualification"
+    )
+    qualification.add_argument("--run-id", required=True)
+    qualification.add_argument("--authorization", required=True)
+    qualification.add_argument("--state-root", required=True)
+    qualification.add_argument("--evidence-root", required=True)
+    qualification.add_argument("--api-port", required=True, type=int)
     commands.add_parser("observatory-status")
     commands.add_parser("observatory-stop")
     commands.add_parser("provider-health")
@@ -125,7 +134,7 @@ def main(argv: list[str] | None = None) -> int:
         return _write(payload)
     if args.command != "serve":
         observatory = ObservatoryConfig.from_environment()
-        if args.command in {"observatory-run", "endurance-run"} and args.state_root:
+        if args.command in {"observatory-run", "endurance-run", "qualification-run"} and args.state_root:
             root = Path(args.state_root)
             if not root.is_absolute():
                 raise ValueError("--state-root must be absolute")
@@ -156,6 +165,19 @@ def main(argv: list[str] | None = None) -> int:
                 config=replace(observatory, poll_seconds=args.poll_seconds),
                 providers=configured_providers(),
                 evidence_root=evidence_root,
+            ))
+        if args.command == "qualification-run":
+            if args.authorization != "R5_BOUNDED_SUPERVISED":
+                raise PermissionError("explicit R5_BOUNDED_SUPERVISED authorization is required")
+            evidence_root = Path(args.evidence_root)
+            if not evidence_root.is_absolute():
+                raise ValueError("--evidence-root must be absolute")
+            return _write(run_supervised_qualification(
+                run_id=args.run_id,
+                config=replace(observatory, poll_seconds=60.0),
+                evidence_root=evidence_root,
+                schedule=SupervisedSchedule(),
+                api_port=args.api_port,
             ))
         if args.command == "observatory-stop":
             return _write({"status": "STOP_REQUESTED", "path": str(request_graceful_stop(observatory))})
