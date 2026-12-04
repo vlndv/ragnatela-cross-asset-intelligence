@@ -1,0 +1,358 @@
+"""Unattended, observer-only collector runtime."""
+
+from __future__ import annotations
+
+from contextlib import ExitStack
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import shutil
+import signal
+import sys
+import threading
+import time
+from typing import Callable, Iterable
+from uuid import uuid4
+
+from ragnatela.canonical import canonical_json_bytes
+from ragnatela.observatory_config import ObservatoryConfig
+from ragnatela.observatory_contracts import iso
+from ragnatela.observatory_providers import ObservatoryProvider, validate_batch
+from ragnatela.observatory_storage import ObservatoryStore
+
+
+def now_utc() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class ActiveLeaseError(RuntimeError):
+    pass
+
+
+class ProcessLease:
+    """Portable exclusive lease with explicit stale recovery."""
+
+    def __init__(self, path: Path, *, stale_seconds: float, clock: Callable[[], datetime] = now_utc) -> None:
+        self.path = Path(path).resolve()
+        self.stale_seconds = stale_seconds
+        self.clock = clock
+        self.token = uuid4().hex
+        self.started_at: datetime | None = None
+        self.acquired = False
+
+    def _payload(self, heartbeat: datetime) -> dict[str, object]:
+        assert self.started_at is not None
+        return {
+            "schema": "RAGNATELA_PROCESS_LEASE_V1",
+            "token": self.token,
+            "pid": os.getpid(),
+            "started_at": iso(self.started_at),
+            "heartbeat_at": iso(heartbeat),
+        }
+
+    def _write_exclusive(self, data: bytes) -> None:
+        descriptor = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        try:
+            os.write(descriptor, data)
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+
+    def acquire(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        now = self.clock()
+        self.started_at = now
+        data = canonical_json_bytes(self._payload(now))
+        try:
+            self._write_exclusive(data)
+        except FileExistsError:
+            try:
+                current = json.loads(self.path.read_text(encoding="utf-8"))
+                heartbeat = datetime.fromisoformat(current["heartbeat_at"].replace("Z", "+00:00"))
+            except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
+                raise ActiveLeaseError("lease exists but cannot be verified") from exc
+            if (now - heartbeat).total_seconds() <= self.stale_seconds:
+                raise ActiveLeaseError(f"collector lease is active for pid {current.get('pid', 'UNKNOWN')}")
+            stale = self.path.with_name(self.path.name + f".stale.{int(now.timestamp())}")
+            try:
+                self.path.replace(stale)
+                self._write_exclusive(data)
+            except OSError as exc:
+                raise ActiveLeaseError("stale lease reconciliation failed") from exc
+        self.acquired = True
+
+    def heartbeat(self) -> None:
+        if not self.acquired:
+            raise RuntimeError("lease is not acquired")
+        current = json.loads(self.path.read_text(encoding="utf-8"))
+        if current.get("token") != self.token:
+            raise ActiveLeaseError("lease ownership changed")
+        temporary = self.path.with_suffix(self.path.suffix + ".tmp")
+        temporary.write_bytes(canonical_json_bytes(self._payload(self.clock())))
+        temporary.replace(self.path)
+
+    def release(self) -> None:
+        if not self.acquired:
+            return
+        try:
+            current = json.loads(self.path.read_text(encoding="utf-8"))
+            if current.get("token") == self.token:
+                self.path.unlink(missing_ok=True)
+        finally:
+            self.acquired = False
+
+    def __enter__(self) -> "ProcessLease":
+        self.acquire()
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.release()
+
+
+@dataclass(slots=True)
+class CircuitBreaker:
+    failure_threshold: int
+    reset_seconds: float
+    failures: int = 0
+    opened_at: datetime | None = None
+
+    def allow(self, now: datetime) -> bool:
+        if self.opened_at is None:
+            return True
+        if (now - self.opened_at).total_seconds() >= self.reset_seconds:
+            self.failures = 0
+            self.opened_at = None
+            return True
+        return False
+
+    def success(self) -> None:
+        self.failures = 0
+        self.opened_at = None
+
+    def failure(self, now: datetime) -> None:
+        self.failures += 1
+        if self.failures >= self.failure_threshold:
+            self.opened_at = now
+
+
+def _memory_bytes() -> int | None:
+    try:
+        if os.name == "nt":
+            import ctypes
+            from ctypes import wintypes
+
+            class Counters(ctypes.Structure):
+                _fields_ = [
+                    ("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD),
+                    ("PeakWorkingSetSize", ctypes.c_size_t), ("WorkingSetSize", ctypes.c_size_t),
+                    ("QuotaPeakPagedPoolUsage", ctypes.c_size_t), ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t), ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                    ("PagefileUsage", ctypes.c_size_t), ("PeakPagefileUsage", ctypes.c_size_t),
+                ]
+
+            counters = Counters()
+            counters.cb = ctypes.sizeof(Counters)
+            process = ctypes.windll.kernel32.GetCurrentProcess()
+            query = ctypes.windll.psapi.GetProcessMemoryInfo
+            query.argtypes = [wintypes.HANDLE, ctypes.POINTER(Counters), wintypes.DWORD]
+            query.restype = wintypes.BOOL
+            if query(process, ctypes.byref(counters), counters.cb):
+                return int(counters.WorkingSetSize)
+            return None
+        import resource
+
+        maximum = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        return int(maximum if sys.platform == "darwin" else maximum * 1024)
+    except (AttributeError, ImportError, OSError):
+        return None
+
+
+def resource_metrics(config: ObservatoryConfig, *, queue_backlog: int = 0,
+                     store: ObservatoryStore | None = None) -> dict[str, object]:
+    usage = shutil.disk_usage(config.state_root)
+    database_bytes = config.database_path.stat().st_size if config.database_path.exists() else 0
+    pending = 0
+    failures = 0
+    if store is not None:
+        pending = int(store.connection.execute(
+            "SELECT COUNT(*) FROM prospective_outcomes WHERE status='PENDING'"
+        ).fetchone()[0])
+        failures = int(store.connection.execute(
+            "SELECT COUNT(*) FROM collection_runs WHERE status='FAILED'"
+        ).fetchone()[0])
+    return {
+        "process_id": os.getpid(),
+        "process_cpu_seconds": round(time.process_time(), 6),
+        "process_memory_bytes": _memory_bytes(),
+        "disk_free_bytes": usage.free,
+        "database_bytes": database_bytes,
+        "queue_backlog": queue_backlog,
+        "queue_limit": config.queue_limit,
+        "pending_outcomes": pending,
+        "failed_collection_runs": failures,
+    }
+
+
+class CollectorService:
+    service_id = "RAGNATELA_COLLECTOR"
+
+    def __init__(self, config: ObservatoryConfig, providers: Iterable[ObservatoryProvider], *,
+                 clock: Callable[[], datetime] = now_utc,
+                 sleeper: Callable[[float], None] = time.sleep) -> None:
+        self.config = config
+        self.providers = tuple(providers)
+        self.clock = clock
+        self.sleeper = sleeper
+        self.started_at = clock()
+        self.stop_event = threading.Event()
+        self.breakers = {
+            provider.provider_id: CircuitBreaker(
+                config.circuit_failure_threshold, config.circuit_reset_seconds
+            ) for provider in self.providers
+        }
+        self.last_collection: dict[str, datetime] = {}
+
+    def request_stop(self) -> None:
+        self.stop_event.set()
+
+    def _gap_id(self, provider: str, started: datetime, reason: str) -> str:
+        return sha256(canonical_json_bytes({
+            "provider": provider, "started": iso(started), "reason": reason,
+        })).hexdigest()
+
+    def collect_provider(self, store: ObservatoryStore, provider: ObservatoryProvider, *, as_of: datetime) -> dict[str, int | str]:
+        breaker = self.breakers[provider.provider_id]
+        if not breaker.allow(as_of):
+            return {"status": "CIRCUIT_OPEN", "inserted": 0, "duplicates": 0, "failures": 0}
+        previous = self.last_collection.get(provider.provider_id)
+        if previous and (as_of - previous).total_seconds() < provider.minimum_interval_seconds:
+            return {"status": "RATE_LIMITED", "inserted": 0, "duplicates": 0, "failures": 0}
+        run_id = uuid4().hex
+        store.begin_run(run_id, provider.provider_id, as_of)
+        cursor = store.get_cursor(provider.provider_id)
+        failure: Exception | None = None
+        for attempt in range(self.config.reconnect_attempts + 1):
+            try:
+                batch = provider.collect(cursor=cursor, as_of=as_of, run_id=run_id)
+                records = validate_batch(batch, as_of=as_of)
+                inserted = 0
+                duplicates = 0
+                for record in records:
+                    if store.insert_observation(record):
+                        inserted += 1
+                    else:
+                        duplicates += 1
+                if batch.next_cursor is not None:
+                    store.set_cursor(provider.provider_id, "DEFAULT", batch.next_cursor, as_of)
+                if batch.source_status in {"CLOSED", "UNAVAILABLE"}:
+                    reason = batch.gap_reason or batch.source_status
+                    store.record_gap(
+                        gap_id=self._gap_id(provider.provider_id, as_of, reason),
+                        provider=provider.provider_id, instrument=None, started_at=as_of,
+                        ended_at=as_of if batch.source_status == "CLOSED" else None,
+                        reason=reason, recorded_at=as_of,
+                    )
+                store.finish_run(
+                    run_id, finished_at=self.clock(), status="SUCCESS", inserted=inserted,
+                    duplicates=duplicates, failures=0,
+                )
+                breaker.success()
+                self.last_collection[provider.provider_id] = as_of
+                return {"status": "SUCCESS", "inserted": inserted, "duplicates": duplicates, "failures": 0}
+            except Exception as exc:  # provider boundary deliberately contains failures
+                failure = exc
+                if attempt < self.config.reconnect_attempts:
+                    self.sleeper(self.config.reconnect_base_seconds * (2 ** attempt))
+        assert failure is not None
+        breaker.failure(as_of)
+        reason = type(failure).__name__.upper()
+        store.record_gap(
+            gap_id=self._gap_id(provider.provider_id, as_of, reason), provider=provider.provider_id,
+            instrument=None, started_at=as_of, ended_at=None, reason=reason, recorded_at=self.clock(),
+            details={"message": str(failure)[:500]},
+        )
+        store.finish_run(
+            run_id, finished_at=self.clock(), status="FAILED", inserted=0,
+            duplicates=0, failures=1, details={"error": reason},
+        )
+        return {"status": "FAILED", "inserted": 0, "duplicates": 0, "failures": 1}
+
+    def run_once(self, store: ObservatoryStore, *, as_of: datetime | None = None,
+                 heartbeat_state: str = "RUNNING") -> dict[str, object]:
+        moment = self.clock() if as_of is None else as_of.astimezone(timezone.utc)
+        results = {
+            provider.provider_id: self.collect_provider(store, provider, as_of=moment)
+            for provider in self.providers
+        }
+        store.heartbeat(
+            service_id=self.service_id, process_id=os.getpid(), started_at=self.started_at,
+            heartbeat_at=self.clock(), state=heartbeat_state, metrics=resource_metrics(self.config, store=store),
+        )
+        return {"as_of": iso(moment), "providers": results}
+
+    def run_forever(self) -> None:
+        self.config.ensure_directories()
+        lease = ProcessLease(
+            self.config.lease_path, stale_seconds=self.config.lease_stale_seconds, clock=self.clock
+        )
+        previous_handlers: dict[int, object] = {}
+
+        def stop_handler(_signum: int, _frame: object) -> None:
+            self.request_stop()
+
+        for code in (signal.SIGINT, signal.SIGTERM):
+            try:
+                previous_handlers[code] = signal.signal(code, stop_handler)
+            except (ValueError, OSError):
+                pass
+        try:
+            with ExitStack() as resources:
+                resources.enter_context(lease)
+                self.config.stop_path.unlink(missing_ok=True)
+                store = resources.enter_context(ObservatoryStore(self.config.database_path))
+                while not self.stop_event.is_set():
+                    cycle_started = time.monotonic()
+                    self.run_once(store)
+                    lease.heartbeat()
+                    if self.config.stop_path.exists():
+                        self.request_stop()
+                        break
+                    deadline = cycle_started + self.config.poll_seconds
+                    next_heartbeat = time.monotonic() + self.config.heartbeat_seconds
+                    while not self.stop_event.is_set() and time.monotonic() < deadline:
+                        if self.config.stop_path.exists():
+                            self.request_stop()
+                            break
+                        now = time.monotonic()
+                        wait_for = max(0.0, min(0.5, deadline - now, next_heartbeat - now))
+                        self.stop_event.wait(wait_for)
+                        if time.monotonic() >= next_heartbeat and not self.stop_event.is_set():
+                            lease.heartbeat()
+                            store.heartbeat(
+                                service_id=self.service_id, process_id=os.getpid(),
+                                started_at=self.started_at, heartbeat_at=self.clock(), state="RUNNING",
+                                metrics=resource_metrics(self.config, store=store),
+                            )
+                            next_heartbeat = time.monotonic() + self.config.heartbeat_seconds
+                store.heartbeat(
+                    service_id=self.service_id, process_id=os.getpid(), started_at=self.started_at,
+                    heartbeat_at=self.clock(), state="STOPPED", metrics=resource_metrics(self.config, store=store),
+                )
+        finally:
+            for code, handler in previous_handlers.items():
+                signal.signal(code, handler)  # type: ignore[arg-type]
+
+
+def request_graceful_stop(config: ObservatoryConfig) -> Path:
+    config.state_root.mkdir(parents=True, exist_ok=True)
+    config.stop_path.write_text("STOP_REQUESTED\n", encoding="utf-8")
+    return config.stop_path
+
+
+__all__ = [
+    "ActiveLeaseError", "CircuitBreaker", "CollectorService", "ProcessLease",
+    "request_graceful_stop", "resource_metrics",
+]

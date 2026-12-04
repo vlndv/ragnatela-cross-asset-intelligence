@@ -1,0 +1,449 @@
+{
+  "extraction_qualification": "RAGNATELA_EXTRACTION_PASS",
+  "files": [
+    {
+      "path": ".env.example",
+      "sha256": "2fa60559acaaa799dd2bfb0729784a9386162c32f4f894a9f701c479f4b4ea72",
+      "size_bytes": 629
+    },
+    {
+      "path": ".gitignore",
+      "sha256": "262af5d0b3eebd95242fdaad6ea71c181c297418b472fdbe2314455b3fc95b86",
+      "size_bytes": 599
+    },
+    {
+      "path": "COPYRIGHT.md",
+      "sha256": "7ba148522a99f3234811794d6ad336afdbe120983bd3967547ce02f7043f7378",
+      "size_bytes": 617
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "size_bytes": 11358
+    },
+    {
+      "path": "RAGNATELA_PUBLIC_RELEASE_MANIFEST.json",
+      "sha256": "d7937633bd59f1864ea4c70411175b24722cdf346901f712f5b9c816b11c2cee",
+      "size_bytes": 38199
+    },
+    {
+      "path": "README.md",
+      "sha256": "0e45416ce5f4f3311af61410bad93acc8e696e84c54f04c3c241d15d14c32447",
+      "size_bytes": 5314
+    },
+    {
+      "path": "docs/DATA_PROVIDER_QUALIFICATION.md",
+      "sha256": "56c8bc2b172317d7cbd010bfc9847805a18521c716841c252e2660c0df42e6d9",
+      "size_bytes": 1032
+    },
+    {
+      "path": "docs/FEDERAL_RESERVE_ATTRIBUTION.md",
+      "sha256": "e499bc5fff2e7a6e18ae35ec339a43a4956da00b49674971114d75ee373b25c5",
+      "size_bytes": 1171
+    },
+    {
+      "path": "docs/SCIENTIFIC_LIMITATIONS.md",
+      "sha256": "c1083eaa2fba9a9a8a5c067413ffa855dff9dc811dd6f0ad0ab3c6a67fd46957",
+      "size_bytes": 1229
+    },
+    {
+      "path": "docs/STANDALONE_ARCHITECTURE.md",
+      "sha256": "413bdcde09eb75b7aee540f185d9855fa46debf9c6828435b59dc89380da2064",
+      "size_bytes": 1484
+    },
+    {
+      "path": "docs/THIRD_PARTY_LICENSES.md",
+      "sha256": "4ec2ab99f3cf0e6363770b0d2ecdfe34d88b6fe89671ae4548cc57147116005b",
+      "size_bytes": 1700
+    },
+    {
+      "path": "docs/r2/RAGNATELA_24_7_SERVICE_SPEC.md",
+      "sha256": "85d6a9fbcf90bada98d4091d1ba71708a9a0a31125368ac9b4d3b4f1693c3a33",
+      "size_bytes": 1638
+    },
+    {
+      "path": "docs/r2/RAGNATELA_APACHE_RELEASE_STATUS.md",
+      "sha256": "9eedd1136cf002742d3b68e9f8f05140cc607973cfe4ba4c99684164d506b4d5",
+      "size_bytes": 1998
+    },
+    {
+      "path": "docs/r2/RAGNATELA_DATA_QUALITY_REPORT.md",
+      "sha256": "4b206536c915bf3a650f94b1aa14a6d13b1adda4697dd7fb9bd9a090ab39ec03",
+      "size_bytes": 1058
+    },
+    {
+      "path": "docs/r2/RAGNATELA_FINAL_VALIDATION.md",
+      "sha256": "12586988f4241ec575bf667c93c521808c9a1581ac6936bd60f7308a807eb35f",
+      "size_bytes": 6123
+    },
+    {
+      "path": "docs/r2/RAGNATELA_OWNER_RIGHTS_STATUS.md",
+      "sha256": "f3df0479b307a93e5ce3adb01e8e35900a7852d183ba5a5a395a42a5240cc914",
+      "size_bytes": 1759
+    },
+    {
+      "path": "docs/r2/RAGNATELA_PROVIDER_QUALIFICATION.md",
+      "sha256": "9944849a346af6be0e90b6a2e292bd2e021bfb909133bcc1ec1e72a19cd83146",
+      "size_bytes": 1231
+    },
+    {
+      "path": "docs/r2/RAGNATELA_R2_ARCHITECTURE.md",
+      "sha256": "7e0b55333635df1e15c7eac84ec8f4aeb3e48f7e5e6b1bd4b4a57f4b8616fafe",
+      "size_bytes": 1229
+    },
+    {
+      "path": "docs/r2/RAGNATELA_R2_EXECUTIVE_REPORT.md",
+      "sha256": "33c7afb4d8293978a07c904cc5f8e5a8946e199aad9398b3cbf3a2ca2433db15",
+      "size_bytes": 1620
+    },
+    {
+      "path": "docs/r2/RAGNATELA_RECOVERY_VALIDATION.md",
+      "sha256": "8543dd8bff1c923a0f77896c6431253665a8be61a16e3092a9e70cc102f452ab",
+      "size_bytes": 1157
+    },
+    {
+      "path": "docs/r2/RAGNATELA_RESEARCH_RAG_SPEC.md",
+      "sha256": "d0553b94f51977e42d4d4652710c18a4a1f17cf1151a8b8ef793887c2068cd2a",
+      "size_bytes": 1160
+    },
+    {
+      "path": "docs/r2/RAGNATELA_STORAGE_SCHEMA.md",
+      "sha256": "ff47df11e935506e6151dc3a12a4f461929b1c0d8f4222b16db04adb6fb6c649",
+      "size_bytes": 1420
+    },
+    {
+      "path": "docs/r2/RAGNATELA_TEMPORAL_GRAPH_SPEC.md",
+      "sha256": "85d0cddeb3757d4357c8b5873b4b1725a24bc82d06eb5cd60ae262ef1e87528b",
+      "size_bytes": 878
+    },
+    {
+      "path": "docs/r2/RAGNATELA_TERMINAL_DASHBOARD_GUIDE.md",
+      "sha256": "9f5036fca7241dc1d57fe1542e0ddbdd4fe04ea89bba53bf4a4652aa21b0f88b",
+      "size_bytes": 1218
+    },
+    {
+      "path": "pyproject.toml",
+      "sha256": "24b9f711abef45065793895d18a0d51dd3a1f1390c42b34bbacbe0a93e28feb6",
+      "size_bytes": 1073
+    },
+    {
+      "path": "src/ragnatela/__init__.py",
+      "sha256": "56b4962512a63741ff46dccde81cfbbca44f94fb9194cb598c0968be692968df",
+      "size_bytes": 1227
+    },
+    {
+      "path": "src/ragnatela/__main__.py",
+      "sha256": "85bb871def1822605fe6a2da413e1b3b75aa609ab9ccd0ed08206fb8270586f0",
+      "size_bytes": 58
+    },
+    {
+      "path": "src/ragnatela/acquisition.py",
+      "sha256": "6a00e12602aa1f9caa8254c78c609616c627b236f4785859c70cc6f99977df22",
+      "size_bytes": 4310
+    },
+    {
+      "path": "src/ragnatela/alignment.py",
+      "sha256": "2db0aa15a680b6f48fff93534c3faa81ae76e06404cc3edbcaf4adb9405dd739",
+      "size_bytes": 7955
+    },
+    {
+      "path": "src/ragnatela/api.py",
+      "sha256": "1f5ec534392011d9a2397afeeb92f628cc109e173ce301eca2a6736991ec99d8",
+      "size_bytes": 3601
+    },
+    {
+      "path": "src/ragnatela/association.py",
+      "sha256": "b6e728fdc2a5bece231ed48c241cfcb716a8542eb7a3a1a4aedee87d63e93df0",
+      "size_bytes": 18471
+    },
+    {
+      "path": "src/ragnatela/board.py",
+      "sha256": "c75e2d65af09bde4c165a87c4727fa925ffff9399611337c2901f919c58306b3",
+      "size_bytes": 7747
+    },
+    {
+      "path": "src/ragnatela/canonical.py",
+      "sha256": "0343a05577256fc9148813f0d09acdc4d8f4092c82e5bb31bf482cdfbb805ab1",
+      "size_bytes": 528
+    },
+    {
+      "path": "src/ragnatela/cli.py",
+      "sha256": "ece857f69b0953f205b07bbd751e66abf314e286bfbabb0b43e5cdc237fbb7ca",
+      "size_bytes": 9849
+    },
+    {
+      "path": "src/ragnatela/columnar.py",
+      "sha256": "e3ba8f06c5cf3113754e519c44bbc65dd825f90ab200872582b0bcc67119f970",
+      "size_bytes": 2155
+    },
+    {
+      "path": "src/ragnatela/config.py",
+      "sha256": "5372aa2b29bece6c6bb51026388a88e360bd00ea3dcc141b71130af7e38a1be4",
+      "size_bytes": 1492
+    },
+    {
+      "path": "src/ragnatela/contracts.py",
+      "sha256": "ed0e34e09d43a33028c78b96b39efa1c65fdf76579994bde4911200e333d1215",
+      "size_bytes": 26713
+    },
+    {
+      "path": "src/ragnatela/driver_registry.py",
+      "sha256": "772ad45f216a32f2a4ca834cc335ababd4d69ee961de2fadfafc96a429da1895",
+      "size_bytes": 15015
+    },
+    {
+      "path": "src/ragnatela/features.py",
+      "sha256": "180df254532f6f79c5a83668a419403340c0cd3a75a035c5c5e9737ba42ff1f9",
+      "size_bytes": 12583
+    },
+    {
+      "path": "src/ragnatela/health.py",
+      "sha256": "c356d6e9ccf9643d0687ce8f4190681efa28e58ec67b3566b193a14c21d3ac3b",
+      "size_bytes": 661
+    },
+    {
+      "path": "src/ragnatela/historical_playback.py",
+      "sha256": "6a99d51e15e548a5fb5702ede8e2fc2687d0f0f131752c2afc3885fa5fb79e42",
+      "size_bytes": 1718
+    },
+    {
+      "path": "src/ragnatela/hypotheses.py",
+      "sha256": "d3102cf359573702e7eaec3260181e75379b4a879781e30fd5feb0c0d1567bba",
+      "size_bytes": 10719
+    },
+    {
+      "path": "src/ragnatela/intelligence.py",
+      "sha256": "3632c6757ad3d87db7d40c1e010f61eef1bbe05622c4cb2cb009678116a55f81",
+      "size_bytes": 5335
+    },
+    {
+      "path": "src/ragnatela/local_data.py",
+      "sha256": "81e575c60be16cb347c9f2adf875d309f4fd3c61780358f67417f090e46ea0c2",
+      "size_bytes": 9427
+    },
+    {
+      "path": "src/ragnatela/logging_support.py",
+      "sha256": "d6c39086ac6e8e7f91aac1c0bfc4d31c0b7010e3788bbe295b5664241fbea122",
+      "size_bytes": 1250
+    },
+    {
+      "path": "src/ragnatela/market_state.py",
+      "sha256": "e9825f2d4efa5ccfc4294392f03122b2967323046ed05b3fa13510a669c17ddd",
+      "size_bytes": 11683
+    },
+    {
+      "path": "src/ragnatela/observatory_analytics.py",
+      "sha256": "7cf31a0c78352b58672ae950448956d587a89ceb23e7e717a024e778fce7df3c",
+      "size_bytes": 5661
+    },
+    {
+      "path": "src/ragnatela/observatory_config.py",
+      "sha256": "82662308ab2319a40125f096310569434071d59de5acc09bf5429aa2cba9d3d4",
+      "size_bytes": 3892
+    },
+    {
+      "path": "src/ragnatela/observatory_contracts.py",
+      "sha256": "d744e625549d08b13cbe61b259e4a52d1f32bfd8caf0fbf4ebdd32325b10ade2",
+      "size_bytes": 9874
+    },
+    {
+      "path": "src/ragnatela/observatory_providers.py",
+      "sha256": "494281d3078747960f0942f088101d96a3da26cc34c3069422ca0eced427a597",
+      "size_bytes": 4693
+    },
+    {
+      "path": "src/ragnatela/observatory_service.py",
+      "sha256": "13348539dfbd5d0bc721f8184ed66546d7199b63c3e9eccc45b49d9ef7aeece9",
+      "size_bytes": 15303
+    },
+    {
+      "path": "src/ragnatela/observatory_storage.py",
+      "sha256": "1ccfefe600ad2aaf5c264e407389c530390bb5dafecf18ee852a4052e2a24577",
+      "size_bytes": 22710
+    },
+    {
+      "path": "src/ragnatela/prospective.py",
+      "sha256": "1952341261ada68215b8871ecaa8c9382f00f535a0f12cc14762362281489d0d",
+      "size_bytes": 2419
+    },
+    {
+      "path": "src/ragnatela/providers.py",
+      "sha256": "f27ccef76463520a803d4055d590a4b282bcb406aa6ebb280a6dca0c269d90cb",
+      "size_bytes": 1634
+    },
+    {
+      "path": "src/ragnatela/regimes.py",
+      "sha256": "f7a803fe2f06495f757463c873cadfa4dfdfb3f01ec8cdc012ce1f09964f2d8d",
+      "size_bytes": 14986
+    },
+    {
+      "path": "src/ragnatela/relationship.py",
+      "sha256": "741125ad9630e3675a936956206ad79e744e2aa430404d2a71a33237202131b1",
+      "size_bytes": 17469
+    },
+    {
+      "path": "src/ragnatela/replay.py",
+      "sha256": "a6730be21ebe77a7c15a373c1dc5bc01283b3bb5b629875f856212472facc934",
+      "size_bytes": 16672
+    },
+    {
+      "path": "src/ragnatela/research_memory.py",
+      "sha256": "f32f7a94ee0d7224af23122501c1d97a6713c664a1861c10513e81df7710941f",
+      "size_bytes": 6155
+    },
+    {
+      "path": "src/ragnatela/security.py",
+      "sha256": "4078bac7b53ba6ad27d146ce8cff04ebe19dba7301c825601f0742c58e7f135b",
+      "size_bytes": 880
+    },
+    {
+      "path": "src/ragnatela/service_spec.py",
+      "sha256": "e451d92ea9f0314d58d43661634cc154ac85fd1caff390f4c2d1334687ff0473",
+      "size_bytes": 1854
+    },
+    {
+      "path": "src/ragnatela/state.py",
+      "sha256": "e64bbc194c1e19471aa3830d9ab044336335ca82e531ac41558f862d41eee07a",
+      "size_bytes": 2015
+    },
+    {
+      "path": "src/ragnatela/temporal_graph.py",
+      "sha256": "76fcce95ae68e8b40a896927ba319a4f4bcdbcf7317d13af10e63c6d8c140e8c",
+      "size_bytes": 2655
+    },
+    {
+      "path": "src/ragnatela/terminal_dashboard.py",
+      "sha256": "c5fd5baabda337a650eecdfb2f8ef155950b87ad5ccd2b78b665d5bf1c5c8a71",
+      "size_bytes": 7504
+    },
+    {
+      "path": "src/ragnatela/transmission.py",
+      "sha256": "476083f94d532c040c56f2f5992c099f14569256c734d78298f715d63b3fbd06",
+      "size_bytes": 13096
+    },
+    {
+      "path": "tests/conftest.py",
+      "sha256": "9bef8ef6d91de2dc48f0d2c9ea45c31d19a6b065142614a72a63c577bf6ea58c",
+      "size_bytes": 329
+    },
+    {
+      "path": "tests/fixtures/ragnatela_r1r2/h10_20260921.json",
+      "sha256": "9c9b274a7137714464babeebcb262e3a1ee3e94be3c22d81fc090b806c511e80",
+      "size_bytes": 350
+    },
+    {
+      "path": "tests/fixtures/ragnatela_r1r2/h15_20150928.json",
+      "sha256": "a9388fee7e6247b9ca2e1fdddf6f29d48af1ec2de65abcbc9fdb5760fad8f095",
+      "size_bytes": 653
+    },
+    {
+      "path": "tests/fixtures/ragnatela_r1r4/synthetic_metals.json",
+      "sha256": "bcd84f23b0c45ade8d486def6679a52e5e9f774a68b8a28678142d7e56287510",
+      "size_bytes": 1052
+    },
+    {
+      "path": "tests/test_r2_observatory.py",
+      "sha256": "9dff48308b8d002c3b1cda9225a08257d0bc6e9bdb35046f7fa431ff85df8578",
+      "size_bytes": 19809
+    },
+    {
+      "path": "tests/test_ragnatela_r0.py",
+      "sha256": "177af7af513f166bec9e067bf91242aca3ecf672d558a62a73e61fa775b78771",
+      "size_bytes": 10904
+    },
+    {
+      "path": "tests/test_ragnatela_r10.py",
+      "sha256": "b17c5d98807893ff35c468f4955d73e9082a20c2183d3e7140d941f2a6fc401c",
+      "size_bytes": 15861
+    },
+    {
+      "path": "tests/test_ragnatela_r11.py",
+      "sha256": "4b802032d78150f15fa3727c5293ed3920bcc0735ab6937850d856e18e3abdf8",
+      "size_bytes": 28242
+    },
+    {
+      "path": "tests/test_ragnatela_r12.py",
+      "sha256": "5f51f1dc88ea6f5a95193c6b25165afb13b50cd8ddfcc8f2b89bf853c3f38bda",
+      "size_bytes": 12968
+    },
+    {
+      "path": "tests/test_ragnatela_r1_r2.py",
+      "sha256": "2ed1a08cd47610d4178cea63229303de652b7ef2207b3fb9c32fbffbef825190",
+      "size_bytes": 6025
+    },
+    {
+      "path": "tests/test_ragnatela_r1_r3_authority.py",
+      "sha256": "93494090e60627f414d8dcb06dfae67a435445155a40f5a806ce0202d2cbc718",
+      "size_bytes": 6785
+    },
+    {
+      "path": "tests/test_ragnatela_r1_r4_local_data.py",
+      "sha256": "604cb7a1e3090b72fb7100cb342643246e88e2cfdf45e8954c53a02ed36d7156",
+      "size_bytes": 7149
+    },
+    {
+      "path": "tests/test_ragnatela_r1_r_temporal.py",
+      "sha256": "93f92986479193dbc2a0be3cc90e99a4697843ba5ec1739e3a931d8188c0409c",
+      "size_bytes": 6039
+    },
+    {
+      "path": "tests/test_ragnatela_r2.py",
+      "sha256": "613b14e1b253062d589649dfad2e4d638e81da057d2028ab320f6fdf78bd7ecd",
+      "size_bytes": 15924
+    },
+    {
+      "path": "tests/test_ragnatela_r3.py",
+      "sha256": "fa471e2f0eea96d98fc2601578f5716ed0e4efea5ec31aa0fdab20679a6f2270",
+      "size_bytes": 6327
+    },
+    {
+      "path": "tests/test_ragnatela_r4.py",
+      "sha256": "06b94c55a4aa508210662e72faf8021b685b96a70fdb449abbc8478306c399ed",
+      "size_bytes": 9667
+    },
+    {
+      "path": "tests/test_ragnatela_r5.py",
+      "sha256": "e35d073dd11afedb430e875fa21efb3f678bba6cd00748c34dac9783ba47a356",
+      "size_bytes": 13054
+    },
+    {
+      "path": "tests/test_ragnatela_r6.py",
+      "sha256": "dd57957e7b452482cdff07d7c1589aaee478daeeacf87c881708e3d1053be26e",
+      "size_bytes": 12825
+    },
+    {
+      "path": "tests/test_ragnatela_r7.py",
+      "sha256": "1e87abc1d81f36e684293b228395bf0e503ddbc7a8b1b511347fd5951933560c",
+      "size_bytes": 10467
+    },
+    {
+      "path": "tests/test_ragnatela_r8.py",
+      "sha256": "7dafac7f2cbb2e9a0e41ce77547a34f2bfbcb29dc8f7f722b8eb175c8deabce2",
+      "size_bytes": 11453
+    },
+    {
+      "path": "tests/test_ragnatela_r9.py",
+      "sha256": "e11ce5d478701b8ce8b2e5d2405eae5181f2f41a1ba8c5d088081b7a5908bb57",
+      "size_bytes": 6191
+    },
+    {
+      "path": "tests/test_standalone_service.py",
+      "sha256": "58fabab60316c9b0e7086ceb32ff6ccb99f9b223ffcfd9091d56cf432c551541",
+      "size_bytes": 4733
+    },
+    {
+      "path": "tools/build_manifest.py",
+      "sha256": "27d873bb875913eeec1e8da4f19ef96c97dc29a0bf41fda28233879d2aaae43e",
+      "size_bytes": 1567
+    }
+  ],
+  "generated_date": "2026-12-03",
+  "owner_declaration_execution": "VERIFIED_BY_AUTHENTICATED_CONVERSATION_PROCEDURE",
+  "project_license": "Apache-2.0",
+  "publication_qualification": "RAGNATELA_PUBLICATION_BLOCKED_PENDING_FINAL_TREE_APPROVAL",
+  "remote_commit_sha": null,
+  "schema_version": "RAGNATELA_FINAL_MANIFEST_V1",
+  "scientific_classification": "NO_DEFENSIBLE_CANDIDATE",
+  "source_commit": "724618f1e19f45a60302737e26d882350b6ddf67",
+  "source_qualification": "RAGNATELA_SOURCE_VERIFIED"
+}

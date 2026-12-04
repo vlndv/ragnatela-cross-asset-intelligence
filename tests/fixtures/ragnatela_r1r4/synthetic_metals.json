@@ -1,0 +1,30 @@
+{
+  "schema": "RAGNATELA_SYNTHETIC_METALS_V1",
+  "notice": "SYNTHETIC TEST DATA ONLY; NO OANDA PRICES OR PROVIDER EVIDENCE",
+  "cases": {
+    "gold_complete": {
+      "fixture_kind": "SYNTHETIC_TEST_ONLY",
+      "instrument": "SYNTH_XAU",
+      "granularity": "M5",
+      "candles": [
+        {"time": "2025-01-03T11:55:00Z", "complete": true, "mid": {"o": "100.00", "h": "101.00", "l": "99.00", "c": "100.50"}, "volume": 7}
+      ]
+    },
+    "silver_complete": {
+      "fixture_kind": "SYNTHETIC_TEST_ONLY",
+      "instrument": "SYNTH_XAG",
+      "granularity": "M5",
+      "candles": [
+        {"time": "2025-01-03T11:55:00Z", "complete": true, "mid": {"o": "20.00", "h": "20.25", "l": "19.75", "c": "20.10"}, "volume": 3}
+      ]
+    },
+    "gold_incomplete": {
+      "fixture_kind": "SYNTHETIC_TEST_ONLY",
+      "instrument": "SYNTH_XAU",
+      "granularity": "M5",
+      "candles": [
+        {"time": "2025-01-03T12:00:00Z", "complete": false, "mid": {"o": "100.50", "h": "100.75", "l": "100.25", "c": "100.60"}, "volume": 1}
+      ]
+    }
+  }
+}

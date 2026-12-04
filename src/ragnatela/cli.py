@@ -1,0 +1,201 @@
+"""Command-line entry point for offline inspection and opt-in local serving."""
+
+from __future__ import annotations
+
+import argparse
+from datetime import datetime, timezone
+import logging
+from pathlib import Path
+import sys
+from wsgiref.simple_server import WSGIRequestHandler, make_server
+
+from ragnatela.api import create_app, route_payload
+from ragnatela.canonical import canonical_json_bytes
+from ragnatela.config import ServiceConfig
+from ragnatela.logging_support import configure_logging
+from ragnatela.observatory_analytics import persist_pair_relationships
+from ragnatela.observatory_config import ObservatoryConfig
+from ragnatela.observatory_providers import ASSET_UNIVERSE
+from ragnatela.observatory_service import CollectorService, request_graceful_stop
+from ragnatela.observatory_storage import ObservatoryStore
+from ragnatela.historical_playback import replay_interval
+from ragnatela.research_memory import answer_question
+from ragnatela.temporal_graph import TemporalGraph
+from ragnatela.terminal_dashboard import run_dashboard
+from ragnatela.service_spec import linux_systemd_unit, windows_task_xml
+
+
+class StructuredRequestHandler(WSGIRequestHandler):
+    """Avoid logging request targets or query strings that may contain secrets."""
+
+    def log_message(self, format: str, *args: object) -> None:
+        logging.getLogger("ragnatela.service").info(
+            "http_request",
+            extra={"structured_fields": {"status": args[1] if len(args) > 1 else "UNKNOWN"}},
+        )
+
+
+def parser() -> argparse.ArgumentParser:
+    result = argparse.ArgumentParser(prog="ragnatela")
+    commands = result.add_subparsers(dest="command", required=True)
+    commands.add_parser("health")
+    commands.add_parser("sources")
+    commands.add_parser("assets")
+    serve = commands.add_parser("serve")
+    serve.add_argument("--host", default=None)
+    serve.add_argument("--port", type=int, default=None)
+    run = commands.add_parser("observatory-run", help="run the independent collector")
+    run.add_argument("--once", action="store_true", help="perform one configured collection cycle")
+    commands.add_parser("observatory-status")
+    commands.add_parser("observatory-stop")
+    commands.add_parser("provider-health")
+    commands.add_parser("dashboard")
+    inspect = commands.add_parser("inspect")
+    inspect.add_argument("instrument")
+    inspect.add_argument("--start")
+    inspect.add_argument("--end")
+    inspect.add_argument("--as-of")
+    for name in ("correlations", "divergences", "regimes"):
+        query = commands.add_parser(name)
+        query.add_argument("--as-of")
+    graph = commands.add_parser("graph")
+    graph.add_argument("--at", required=True)
+    graph.add_argument("--known-at")
+    replay = commands.add_parser("replay")
+    replay.add_argument("--start", required=True)
+    replay.add_argument("--end", required=True)
+    replay.add_argument("--known-at")
+    research = commands.add_parser("research")
+    research.add_argument("--question", required=True)
+    research.add_argument("--as-of", required=True)
+    analyze = commands.add_parser("analyze")
+    analyze.add_argument("--left", required=True)
+    analyze.add_argument("--right", required=True)
+    analyze.add_argument("--start", required=True)
+    analyze.add_argument("--as-of", required=True)
+    backup = commands.add_parser("backup")
+    backup.add_argument("--destination", required=True)
+    restore = commands.add_parser("restore")
+    restore.add_argument("--source", required=True)
+    specification = commands.add_parser("service-spec")
+    specification.add_argument("--platform", choices=("windows", "linux"), required=True)
+    specification.add_argument("--executable", required=True)
+    return result
+
+
+def _datetime(value: str | None, *, default: datetime | None = None) -> datetime | None:
+    if value is None:
+        return default
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError("timestamps must include a UTC offset")
+    return parsed.astimezone(timezone.utc)
+
+
+def _write(payload: object) -> int:
+    sys.stdout.buffer.write(canonical_json_bytes(payload) + b"\n")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parser().parse_args(argv)
+    if args.command in {"health", "sources", "assets"}:
+        _, payload = route_payload(f"/v1/{args.command}")
+        return _write(payload)
+    if args.command != "serve":
+        observatory = ObservatoryConfig.from_environment()
+        if args.command == "observatory-run":
+            # Live providers must be explicitly qualified and configured.  An empty
+            # registry still provides heartbeat, recovery and status semantics.
+            service = CollectorService(observatory, ())
+            if args.once:
+                observatory.ensure_directories()
+                with ObservatoryStore(observatory.database_path) as store:
+                    return _write(service.run_once(store, heartbeat_state="STOPPED"))
+            service.run_forever()
+            return 0
+        if args.command == "observatory-stop":
+            return _write({"status": "STOP_REQUESTED", "path": str(request_graceful_stop(observatory))})
+        if args.command == "provider-health":
+            status = {"state": "NOT_STARTED"}
+            if observatory.database_path.exists():
+                with ObservatoryStore.open_read_only(observatory.database_path) as store:
+                    status = store.service_status()
+            return _write({"service": status, "assets": ASSET_UNIVERSE, "live_providers": []})
+        if args.command == "dashboard":
+            run_dashboard(observatory.database_path)
+            return 0
+        if args.command == "service-spec":
+            content = (windows_task_xml(executable=Path(args.executable), state_root=observatory.state_root)
+                       if args.platform == "windows" else
+                       linux_systemd_unit(executable=Path(args.executable), state_root=observatory.state_root))
+            sys.stdout.write(content)
+            return 0
+        if args.command == "restore":
+            restored = ObservatoryStore.restore(
+                backup=Path(args.source), destination=observatory.database_path
+            )
+            return _write({"status": "RESTORED", "path": str(restored)})
+        if not observatory.database_path.exists():
+            return _write({"status": "UNAVAILABLE", "reason": "OBSERVATORY_DATABASE_NOT_FOUND"})
+        read_only = args.command not in {"analyze", "backup"}
+        with (ObservatoryStore.open_read_only(observatory.database_path) if read_only
+              else ObservatoryStore(observatory.database_path)) as store:
+            if args.command == "observatory-status":
+                return _write(store.service_status())
+            if args.command == "inspect":
+                as_of = _datetime(args.as_of, default=datetime.now(timezone.utc))
+                return _write({"instrument": args.instrument, "observations": store.observations(
+                    instrument=args.instrument, start=_datetime(args.start), end=_datetime(args.end),
+                    available_as_of=as_of,
+                )})
+            if args.command in {"correlations", "divergences", "regimes"}:
+                kind = {"correlations": "CORRELATION", "divergences": "DIVERGENCE", "regimes": "REGIME"}[args.command]
+                return _write({"kind": kind, "relationships": store.relationships(
+                    as_of=_datetime(args.as_of, default=datetime.now(timezone.utc)), kind=kind,
+                )})
+            if args.command == "graph":
+                at = _datetime(args.at)
+                assert at is not None
+                return _write(TemporalGraph(store).snapshot(valid_at=at, known_at=_datetime(args.known_at)))
+            if args.command == "replay":
+                start, end = _datetime(args.start), _datetime(args.end)
+                assert start is not None and end is not None
+                return _write(replay_interval(store, start=start, end=end, known_at=_datetime(args.known_at)))
+            if args.command == "research":
+                as_of = _datetime(args.as_of)
+                assert as_of is not None
+                return _write(answer_question(store, args.question, as_of=as_of))
+            if args.command == "analyze":
+                start, as_of = _datetime(args.start), _datetime(args.as_of)
+                assert start is not None and as_of is not None
+                records = persist_pair_relationships(
+                    store, left_instrument=args.left, right_instrument=args.right,
+                    start=start, as_of=as_of,
+                )
+                graph = TemporalGraph(store)
+                for record in records:
+                    graph.record(record)
+                return _write({"relationships": [record.payload() for record in records]})
+            if args.command == "backup":
+                destination = store.backup(Path(args.destination))
+                return _write({"status": "BACKUP_CREATED", "path": str(destination),
+                               "integrity": store.integrity_check()})
+        raise AssertionError("unhandled observatory command")
+    config = ServiceConfig.from_environment()
+    host = args.host or config.host
+    port = args.port or config.port
+    validated = ServiceConfig(host=host, port=port, data_root=config.data_root)
+    logger = configure_logging()
+    logger.info(
+        "service_start",
+        extra={"structured_fields": {"host": validated.host, "port": validated.port}},
+    )
+    with make_server(
+        validated.host,
+        validated.port,
+        create_app(),
+        handler_class=StructuredRequestHandler,
+    ) as server:
+        server.serve_forever()
+    return 0

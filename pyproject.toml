@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=75,<82"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ragnatela-cross-asset-intelligence"
+version = "1.1.0"
+description = "Observer-only, point-in-time cross-asset research intelligence"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/vlndv/ragnatela-cross-asset-intelligence"
+Repository = "https://github.com/vlndv/ragnatela-cross-asset-intelligence.git"
+Documentation = "https://github.com/vlndv/ragnatela-cross-asset-intelligence#readme"
+
+[project.optional-dependencies]
+dashboard = ["textual>=1,<2", "rich>=13.9,<15"]
+storage = ["duckdb>=1.1,<2", "pyarrow>=17,<24"]
+test = ["pytest>=9,<10", "textual>=1,<2", "rich>=13.9,<15"]
+
+[project.scripts]
+ragnatela = "ragnatela.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 110
