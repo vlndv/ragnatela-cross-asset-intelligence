@@ -1,0 +1,17 @@
+.env.example
+README.md
+pyproject.toml
+src/ragnatela/api.py
+src/ragnatela/cli.py
+src/ragnatela/intelligence_snapshot.py
+src/ragnatela/market_memory.py
+src/ragnatela/matched_controls.py
+src/ragnatela/observatory_storage.py
+src/ragnatela/operational_monitoring.py
+src/ragnatela/temporal_graph.py
+src/ragnatela/terminal_dashboard.py
+tests/__init__.py
+tests/test_r2_observatory.py
+tests/test_r4_market_memory_api.py
+tools/r4_state_validation.py
+docs/r4/ (R4 public engineering evidence; no private runtime data)

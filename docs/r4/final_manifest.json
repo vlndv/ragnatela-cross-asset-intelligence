@@ -1,0 +1,50 @@
+{
+  "schema": "RAGNATELA_R4_FINAL_MANIFEST_V1",
+  "task_id": "RAGNATELA_R4_MARKET_MEMORY_GRAPH_INTELLIGENCE_API",
+  "parent_commit": "1331074dff6289b5e557856df963a88593ba1c59",
+  "parent_tree": "b2e30c366e2cdceddbf08421919c80b51c94f3b3",
+  "branch": "research/r4-market-memory-graph-api",
+  "public_file_count_excluding_this_manifest": 52,
+  "public_file_hash_register_sha256": "679336ed37e3fcebaa6737780c17f3325f6625c6ec3afc40eea357d6dd7cd5db",
+  "public_file_index_register_sha256": "6d0b7029ba13b3171a4e01dcfa144ea46812ede2fee309ec1f6db99575f9b695",
+  "key_files": {
+    "src/ragnatela/api.py": "c8771f22196598fc365064d8d7bf8c0cc8d81f3d5825b962e5f0b73c00015cc2",
+    "src/ragnatela/intelligence_snapshot.py": "20262d08990dbf0733aff7b4e33d6a534b131c5a432da0eb48a94b35415d7508",
+    "src/ragnatela/market_memory.py": "3a87a4138476a0c05369c38e73e49ca423126bb928be1697d87294a2d82e59c1",
+    "src/ragnatela/observatory_storage.py": "30e47bfffe8c9c32226aaf320a6a5f5145a17b7846d1e1650d94770dee90765a",
+    "src/ragnatela/temporal_graph.py": "d0c00c2ea16f71afe5e851aeb58d399abf7c08ebef7869ad26c7733f60db236e",
+    "tests/test_r4_market_memory_api.py": "f8943521d0f1f12e3833752fc7708fcc940e2f1b361326f95713c32c1ba3d936"
+  },
+  "validation": {
+    "python_3_11": "251 passed",
+    "python_3_14": "251 passed",
+    "r3_r10_r12_fingerprints": "74 passed",
+    "ruff": "PASS",
+    "wheel_sdist": "PASS",
+    "backup_restore": "PASS",
+    "security": "PASS_LOCAL_STAGED_REVIEW",
+    "endurance_seconds": "140.345786"
+  },
+  "private_state": {
+    "observations": 254,
+    "relationships": 13,
+    "graph_edges": 13,
+    "provider_requests": 22,
+    "data_gaps": 0,
+    "committed": false
+  },
+  "classifications": [
+    "MARKET_MEMORY_ENGINEERING_PASS",
+    "TEMPORAL_GRAPH_ENGINEERING_PASS",
+    "READ_ONLY_INTELLIGENCE_API_PASS",
+    "RESEARCH_EVIDENCE_RETRIEVAL_PASS",
+    "PROSPECTIVE_OUTCOME_ENGINEERING_PASS",
+    "INSUFFICIENT_PROSPECTIVE_EVIDENCE",
+    "NOT_FOUR_HOUR_QUALIFIED",
+    "NOT_24_7_SOAK_QUALIFIED",
+    "WINDOWS_UNATTENDED_STARTUP_NOT_AUTHORIZED",
+    "RAGNATELA_RESEARCH_ONLY",
+    "NOT_AUTHORIZED_FOR_BROKER_EXECUTION",
+    "NO_DEFENSIBLE_CANDIDATE"
+  ]
+}

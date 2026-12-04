@@ -73,17 +73,22 @@ example file contains no secrets.
 
 ## Read-only API
 
-Start the loopback-only standard-library WSGI service explicitly:
+Start the loopback-only standard-library WSGI service explicitly. When a local
+observatory database exists, a dedicated token is mandatory and must not reuse
+the OANDA credential:
 
 ```powershell
+$env:RAGNATELA_API_TOKEN = "<dedicated-random-read-token>"
 python -m ragnatela serve --host 127.0.0.1 --port 8787
 ```
 
-Available capability endpoints are `GET /v1/health`, `GET /v1/sources`, and
-`GET /v1/assets`. The market-state and analytic endpoint names return explicit
-`UNAVAILABLE` until a qualified snapshot is supplied; unsupported projections
-return `UNSUPPORTED`. Non-GET methods return `405 READ_ONLY`. There are no order,
-position, sizing or execution endpoints.
+The public health route is `GET /v1/health`. Authenticated read-only routes cover
+sources, assets, latest/historical intelligence snapshots, bounded Market Memory
+observations, relationships, temporal-graph snapshots, events, outcomes and
+research evidence. Historical calls distinguish valid time from the `known_at`
+information cutoff. Non-GET methods return `405 READ_ONLY`. There are no order,
+position, sizing, collector-control or execution endpoints. See
+`docs/r4/INTELLIGENCE_API_SPECIFICATION.md` for exact parameters and rotation.
 
 ## Local observatory
 

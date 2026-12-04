@@ -123,7 +123,7 @@ def test_pre_release_schema_zero_migrates_deterministically(tmp_path: Path) -> N
     with ObservatoryStore(path) as store:
         assert store.connection.execute(
             "SELECT value FROM schema_meta WHERE key='schema_version'"
-        ).fetchone()[0] == "2"
+        ).fetchone()[0] == "3"
 
 
 def test_process_lease_is_exclusive_and_stale_recovery_is_explicit(tmp_path: Path) -> None:

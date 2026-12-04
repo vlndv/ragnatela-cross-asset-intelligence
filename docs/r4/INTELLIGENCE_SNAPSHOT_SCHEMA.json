@@ -1,0 +1,9 @@
+{
+  "$id": "RAGNATELA_CROSS_ASSET_INTELLIGENCE_V1",
+  "type": "object",
+  "required": ["schema_version", "snapshot_id", "deterministic_fingerprint", "mode", "valid_as_of", "known_at", "observation_summaries", "relationship_summaries", "graph_references", "missing_data_inventory", "qualification"],
+  "modes": ["CURRENT_INTELLIGENCE", "HISTORICAL_INTELLIGENCE", "RETROSPECTIVE_ANALYSIS"],
+  "canonical_identity_excludes": ["generated_at"],
+  "scientific_classification": "NO_DEFENSIBLE_CANDIDATE",
+  "write_capabilities": false
+}

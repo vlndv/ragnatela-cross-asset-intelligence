@@ -9,6 +9,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, ClassVar
 
+from ragnatela.market_memory import MarketMemory, ObservationQuery
 from ragnatela.observatory_contracts import iso
 from ragnatela.observatory_providers import ASSET_UNIVERSE
 from ragnatela.observatory_storage import ObservatoryStore
@@ -77,7 +78,11 @@ class DashboardReader:
                 threshold = 900 if row["timeframe"] == "M5" else 259_200
                 details["display_status"] = "STALE" if age > threshold else row["quality"]
                 details["age_seconds"] = age
-            return {"screen": screen.value, "as_of": iso(moment), "assets": assets, "latest": latest}
+            history = self._read(lambda store: MarketMemory(store).observations(ObservationQuery(
+                known_at=moment, limit=50,
+            ))) or {"availability": "NO_DATABASE", "observations": []}
+            return {"screen": screen.value, "as_of": iso(moment), "assets": assets,
+                    "latest": latest, "market_memory": history}
         kind = {
             DashboardScreen.CORRELATIONS: "CORRELATION",
             DashboardScreen.DIVERGENCES: "DIVERGENCE",
@@ -88,10 +93,21 @@ class DashboardReader:
             return {"screen": screen.value, "as_of": iso(moment), "relationships": records}
         if screen is DashboardScreen.RELATIONSHIP_GRAPH:
             graph = self._read(lambda store: store.graph_snapshot(valid_at=moment, known_at=moment))
-            return {"screen": screen.value, "as_of": iso(moment), "graph": graph or {"nodes": [], "edges": []}}
+            return {"screen": screen.value, "as_of": iso(moment),
+                    "graph": graph or {"nodes": [], "edges": []},
+                    "history_mode": "VALID_TIME_AND_INFORMATION_CUTOFF"}
         if screen is DashboardScreen.RESEARCH:
-            documents = self._read(lambda store: store.search_documents("RAGNATELA", limit=20)) or []
-            return {"screen": screen.value, "as_of": iso(moment), "documents": documents,
+            combined = self._read(lambda store: {
+                "documents": store.search_documents("RAGNATELA", limit=20),
+                "events": [dict(row) for row in store.connection.execute(
+                    "SELECT * FROM prospective_events ORDER BY observed_at DESC LIMIT 20"
+                )],
+                "event_history": store.event_history(known_at=moment, limit=50),
+                "outcomes": [dict(row) for row in store.connection.execute(
+                    "SELECT * FROM prospective_outcomes ORDER BY matures_at DESC LIMIT 50"
+                )],
+            }) or {"documents": [], "events": [], "event_history": [], "outcomes": []}
+            return {"screen": screen.value, "as_of": iso(moment), **combined,
                     "instruction": "Use `ragnatela research --question ... --as-of ...` for deterministic calculations."}
         combined = self._read(lambda store: {
             "service": store.service_status(),

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import sys
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -47,6 +48,7 @@ def parser() -> argparse.ArgumentParser:
     serve = commands.add_parser("serve")
     serve.add_argument("--host", default=None)
     serve.add_argument("--port", type=int, default=None)
+    serve.add_argument("--database", help="explicit absolute read-only observatory database")
     run = commands.add_parser("observatory-run", help="run the independent collector")
     run.add_argument("--once", action="store_true", help="perform one configured collection cycle")
     run.add_argument("--state-root", help="explicit absolute observatory state directory")
@@ -212,10 +214,21 @@ def main(argv: list[str] | None = None) -> int:
         "service_start",
         extra={"structured_fields": {"host": validated.host, "port": validated.port}},
     )
+    observatory = ObservatoryConfig.from_environment()
+    database_path = Path(args.database).resolve() if args.database else observatory.database_path
+    if args.database and not Path(args.database).is_absolute():
+        raise ValueError("--database must be absolute")
+    api_token = os.environ.get("RAGNATELA_API_TOKEN")
+    if database_path.exists() and not api_token:
+        raise ValueError("RAGNATELA_API_TOKEN is required when serving Market Memory")
+    provider_token = os.environ.get("RAGNATELA_OANDA_API_TOKEN")
+    if api_token and provider_token and api_token == provider_token:
+        raise ValueError("API token must not reuse provider credentials")
+    served_database = database_path if database_path.exists() else None
     with make_server(
         validated.host,
         validated.port,
-        create_app(),
+        create_app(database_path=served_database, api_token=api_token),
         handler_class=StructuredRequestHandler,
     ) as server:
         server.serve_forever()

@@ -27,7 +27,7 @@ from ragnatela.observatory_contracts import (
     iso,
 )
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 SCHEMA = """
@@ -190,6 +190,36 @@ CREATE TABLE IF NOT EXISTS provider_requests (
 );
 CREATE INDEX IF NOT EXISTS ix_provider_requests
     ON provider_requests(provider, started_at, endpoint_class);
+CREATE TABLE IF NOT EXISTS observation_revisions (
+    record_id TEXT PRIMARY KEY,
+    logical_observation_id TEXT NOT NULL,
+    revision_number INTEGER NOT NULL,
+    supersedes_record_id TEXT,
+    correction_recorded_at TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    FOREIGN KEY(record_id) REFERENCES observations(record_id),
+    FOREIGN KEY(supersedes_record_id) REFERENCES observations(record_id),
+    UNIQUE(logical_observation_id, revision_number)
+);
+CREATE INDEX IF NOT EXISTS ix_observation_revision_identity
+    ON observation_revisions(logical_observation_id, revision_number, correction_recorded_at);
+CREATE TABLE IF NOT EXISTS event_state_history (
+    event_id TEXT NOT NULL,
+    state TEXT NOT NULL,
+    recorded_at TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    details_json TEXT NOT NULL,
+    PRIMARY KEY(event_id, state, recorded_at),
+    FOREIGN KEY(event_id) REFERENCES prospective_events(event_id)
+);
+CREATE TABLE IF NOT EXISTS operational_alerts (
+    alert_id TEXT PRIMARY KEY,
+    alert_type TEXT NOT NULL,
+    severity TEXT NOT NULL,
+    detected_at TEXT NOT NULL,
+    status TEXT NOT NULL,
+    evidence_json TEXT NOT NULL
+);
 """
 
 
@@ -259,10 +289,10 @@ class ObservatoryStore:
             raise ValueError("database schema is newer than this RAGNATELA build")
         if current < 0:
             raise ValueError("invalid database schema version")
-        # Versions zero and one are compatible, append-only pre-release schemas.
-        # ``SCHEMA`` has already created the v2 request ledger before this marker
+        # Earlier schemas are compatible, append-only pre-release schemas.
+        # ``SCHEMA`` has already created the newer append-only tables before this marker
         # advances, so a failed open never destroys prior data.
-        if current in {0, 1}:
+        if current in {0, 1, 2}:
             self.connection.execute(
                 "UPDATE schema_meta SET value=? WHERE key='schema_version'",
                 (str(SCHEMA_VERSION),),
@@ -407,6 +437,9 @@ class ObservatoryStore:
     def observations(self, *, instrument: str | None = None,
                      start: datetime | None = None, end: datetime | None = None,
                      available_as_of: datetime | None = None,
+                     source: str | None = None, timeframe: str | None = None,
+                     price_basis: str | None = None, quality: str | None = None,
+                     after_record_id: str | None = None,
                      limit: int = 10_000) -> list[dict[str, Any]]:
         clauses: list[str] = []
         params: list[Any] = []
@@ -422,6 +455,27 @@ class ObservatoryStore:
         if available_as_of:
             clauses.append("first_available_timestamp <= ?")
             params.append(iso(available_as_of))
+        if source:
+            clauses.append("source = ?")
+            params.append(source)
+        if timeframe:
+            clauses.append("timeframe = ?")
+            params.append(timeframe)
+        if price_basis:
+            clauses.append("price_basis = ?")
+            params.append(price_basis)
+        if quality:
+            clauses.append("quality = ?")
+            params.append(quality)
+        if after_record_id:
+            cursor_row = self.connection.execute(
+                "SELECT source_timestamp,record_id FROM observations WHERE record_id=?",
+                (after_record_id,),
+            ).fetchone()
+            if cursor_row is None:
+                raise ValueError("unknown observation cursor")
+            clauses.append("(source_timestamp > ? OR (source_timestamp = ? AND record_id > ?))")
+            params.extend([cursor_row["source_timestamp"], cursor_row["source_timestamp"], after_record_id])
         where = " WHERE " + " AND ".join(clauses) if clauses else ""
         rows = self.connection.execute(
             f"SELECT payload_json,record_id FROM observations{where} ORDER BY source_timestamp,record_id LIMIT ?",
@@ -433,6 +487,67 @@ class ObservatoryStore:
             payload["record_id"] = row["record_id"]
             result.append(payload)
         return result
+
+    def append_observation_revision(self, *, record: ObservationRecord,
+                                    supersedes_record_id: str, recorded_at: datetime,
+                                    reason: str) -> bool:
+        """Append a corrected observation and immutable revision lineage."""
+        self._write_guard()
+        if not reason.strip():
+            raise ValueError("revision reason is required")
+        prior = self.connection.execute(
+            "SELECT * FROM observations WHERE record_id=?", (supersedes_record_id,)
+        ).fetchone()
+        if prior is None:
+            raise ValueError("superseded observation does not exist")
+        if any((prior["instrument"] != record.instrument, prior["source"] != record.source,
+                prior["source_symbol"] != record.source_symbol,
+                prior["source_timestamp"] != iso(record.source_timestamp),
+                prior["timeframe"] != record.timeframe, prior["price_basis"] != record.price_basis)):
+            raise ValueError("revision identity does not match superseded observation")
+        lineage = self.connection.execute(
+            "SELECT logical_observation_id,revision_number FROM observation_revisions WHERE record_id=?",
+            (supersedes_record_id,),
+        ).fetchone()
+        logical_id = (str(lineage["logical_observation_id"]) if lineage else supersedes_record_id)
+        revision = (int(lineage["revision_number"]) + 1 if lineage else 2)
+        p = record.payload()
+        values = (
+            record.record_id, record.instrument, record.source, record.source_symbol,
+            p["source_timestamp"], p["receipt_timestamp"], p["first_available_timestamp"],
+            record.timeframe, record.price_basis, p["value"], record.unit, record.currency,
+            p["bid"], p["ask"], p["open"], p["high"], p["low"], p["close"], p["volume"],
+            record.market_status.value, record.freshness_seconds, record.quality.value,
+            _json(p["quality_flags"]), record.collection_run_id, _json(p),
+        )
+        with self.transaction() as conn:
+            if lineage is None:
+                conn.execute(
+                    "INSERT INTO observation_revisions VALUES(?,?,?,?,?,?)",
+                    (supersedes_record_id, logical_id, 1, None, prior["receipt_timestamp"],
+                     "ORIGINAL_OBSERVATION"),
+                )
+            inserted = conn.execute(
+                "INSERT OR IGNORE INTO observations VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                values,
+            )
+            if inserted.rowcount != 1:
+                return False
+            conn.execute(
+                "INSERT INTO observation_revisions VALUES(?,?,?,?,?,?)",
+                (record.record_id, logical_id, revision, supersedes_record_id,
+                 iso(recorded_at), reason.strip()),
+            )
+        return True
+
+    def observation_revision_metadata(self, record_ids: Sequence[str]) -> dict[str, dict[str, Any]]:
+        if not record_ids:
+            return {}
+        placeholders = ",".join("?" for _ in record_ids)
+        rows = self.connection.execute(
+            f"SELECT * FROM observation_revisions WHERE record_id IN ({placeholders})", tuple(record_ids)
+        ).fetchall()
+        return {str(row["record_id"]): dict(row) for row in rows}
 
     def set_cursor(self, provider: str, stream: str, cursor: str, updated_at: datetime) -> None:
         self._write_guard()
@@ -535,9 +650,17 @@ class ObservatoryStore:
             raise ValueError("event cannot be registered before it was available")
         with self.transaction() as conn:
             conn.execute(
-                "INSERT INTO prospective_events VALUES(?,?,?,?,?,?,?,'PENDING')",
+                "INSERT INTO prospective_events VALUES(?,?,?,?,?,?,?,'PENDING_OUTCOME')",
                 (event_id, event_type, iso(observed_at), iso(available_at), iso(registered_at),
                  _json(input_snapshot), eligibility_version),
+            )
+            conn.execute(
+                "INSERT INTO event_state_history VALUES(?,?,?,?,?)",
+                (event_id, "REGISTERED", iso(registered_at), "EVENT_REGISTERED", "{}"),
+            )
+            conn.execute(
+                "INSERT INTO event_state_history VALUES(?,?,?,?,?)",
+                (event_id, "PENDING_OUTCOME", iso(registered_at), "OUTCOMES_SCHEDULED", "{}"),
             )
             for horizon in sorted(set(horizons_seconds)):
                 if horizon <= 0:
@@ -560,6 +683,16 @@ class ObservatoryStore:
                          status: str, value: Decimal | None, quality: DataQuality,
                          details: dict[str, Any]) -> None:
         self._write_guard()
+        pending = self.connection.execute(
+            "SELECT matures_at,status FROM prospective_outcomes WHERE event_id=? AND horizon_seconds=?",
+            (event_id, horizon_seconds),
+        ).fetchone()
+        if pending is None:
+            raise ValueError("prospective outcome does not exist")
+        if pending["status"] != "PENDING":
+            raise ValueError("prospective outcome is not pending")
+        if iso(evaluated_at) < pending["matures_at"]:
+            raise ValueError("prospective outcome has not matured")
         value_text = None if value is None else format(value, "f")
         self.connection.execute(
             """UPDATE prospective_outcomes SET status=?,evaluated_at=?,value_text=?,quality=?,details_json=?
@@ -570,9 +703,38 @@ class ObservatoryStore:
             "SELECT COUNT(*) AS n FROM prospective_outcomes WHERE event_id=? AND status='PENDING'",
             (event_id,),
         ).fetchone()["n"]
-        if remaining == 0:
-            self.connection.execute("UPDATE prospective_events SET status='MATURED' WHERE event_id=?", (event_id,))
+        next_state = "MATURE" if remaining == 0 else "PARTIALLY_MATURE"
+        self.connection.execute("UPDATE prospective_events SET status=? WHERE event_id=?", (next_state, event_id))
+        self.connection.execute(
+            "INSERT OR IGNORE INTO event_state_history VALUES(?,?,?,?,?)",
+            (event_id, next_state, iso(evaluated_at), "OUTCOME_EVALUATED", _json({
+                "horizon_seconds": horizon_seconds, "outcome_status": status,
+            })),
+        )
         self.connection.commit()
+
+    def event_history(self, *, event_id: str | None = None,
+                      known_at: datetime | None = None, limit: int = 500) -> list[dict[str, Any]]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if event_id:
+            clauses.append("event_id=?")
+            params.append(event_id)
+        if known_at:
+            clauses.append("recorded_at<=?")
+            params.append(iso(known_at))
+        where = " WHERE " + " AND ".join(clauses) if clauses else ""
+        rows = self.connection.execute(
+            f"SELECT * FROM event_state_history{where} ORDER BY recorded_at,"
+            "CASE state WHEN 'REGISTERED' THEN 0 WHEN 'PENDING_OUTCOME' THEN 1 ELSE 2 END,event_id LIMIT ?",
+            (*params, limit),
+        ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["details"] = json.loads(item.pop("details_json"))
+            result.append(item)
+        return result
 
     def heartbeat(self, *, service_id: str, process_id: int, started_at: datetime,
                   heartbeat_at: datetime, state: str, metrics: dict[str, Any]) -> None:

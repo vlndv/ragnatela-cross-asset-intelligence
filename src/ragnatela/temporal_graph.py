@@ -5,41 +5,55 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from ragnatela.observatory_contracts import GraphEdge, GraphNode, RelationshipRecord
+from ragnatela.observatory_contracts import GraphEdge, GraphNode, RelationshipRecord, fingerprint
 from ragnatela.observatory_storage import ObservatoryStore
-
 
 EDGE_TYPE = {
     "CORRELATION": "CORRELATED_WITH",
     "DIVERGENCE": "DIVERGED_FROM",
     "RELATIVE_STRENGTH": "OUTPERFORMED",
-    "REGIME": "CHANGED_REGIME",
+    "REGIME": "ASSOCIATED_WITH_REGIME",
     "VOLATILITY": "CORRELATED_WITH",
 }
 
 
-def instrument_node(instrument: str, *, at: datetime) -> GraphNode:
+NODE_TYPES = frozenset({
+    "INSTRUMENT", "PROVIDER", "OBSERVATION_SERIES", "RELATIONSHIP_CALCULATION",
+    "DIVERGENCE_EVENT", "REGIME_OBSERVATION", "RESEARCH_HYPOTHESIS", "RESEARCH_STUDY",
+    "FORWARD_OUTCOME",
+})
+RELATIONSHIP_TYPES = frozenset({
+    "CORRELATED_WITH", "DIVERGED_FROM", "OUTPERFORMED", "ASSOCIATED_WITH_REGIME",
+    "DERIVED_FROM", "OBSERVED_BY", "REGISTERED_AS_EVENT", "TESTED_IN", "HAS_OUTCOME",
+})
+
+
+def instrument_node(instrument: str, *, at: datetime, recorded_at: datetime | None = None) -> GraphNode:
     return GraphNode(
         node_type="INSTRUMENT", natural_key=instrument, label=instrument,
-        valid_from=at, recorded_at=at, attributes={},
+        valid_from=at, recorded_at=recorded_at or at, attributes={},
     )
 
 
 def append_relationship_graph(store: ObservatoryStore, record: RelationshipRecord) -> GraphEdge | None:
-    left = instrument_node(record.left_instrument, at=record.as_of)
+    left = instrument_node(record.left_instrument, at=record.as_of, recorded_at=record.available_at)
     store.append_node(left)
     if record.right_instrument is None:
         target = GraphNode(
-            node_type="OBSERVED_REGIME", natural_key=record.classification,
+            node_type="REGIME_OBSERVATION", natural_key=record.classification,
             label=record.classification, valid_from=record.as_of,
             recorded_at=record.available_at, attributes={"quality": record.quality.value},
         )
     else:
-        target = instrument_node(record.right_instrument, at=record.as_of)
+        target = instrument_node(record.right_instrument, at=record.as_of, recorded_at=record.available_at)
     store.append_node(target)
     edge_type = EDGE_TYPE.get(record.kind.value)
     if edge_type is None:
         return None
+    input_fingerprint = fingerprint("RAGNATELA_RELATIONSHIP_INPUTS_V1", {
+        "source_observation_ids": list(record.source_observation_ids),
+        "algorithm_version": record.algorithm_version,
+    })
     edge = GraphEdge(
         edge_type=edge_type,
         from_node_id=left.node_id,
@@ -53,7 +67,12 @@ def append_relationship_graph(store: ObservatoryStore, record: RelationshipRecor
             "window": record.window,
             "sample_count": record.sample_count,
             "algorithm_version": record.algorithm_version,
+            "input_fingerprint": input_fingerprint,
+            "source_observation_ids": list(record.source_observation_ids),
+            "first_available_timestamp": record.payload()["available_at"],
+            "units": record.details.get("units", "DIMENSIONLESS"),
             "quality": record.quality.value,
+            "scientific_qualification": "DESCRIPTIVE_RESEARCH_ONLY",
             "causal_claim": False,
         },
     )
@@ -72,4 +91,6 @@ class TemporalGraph:
         return self.store.graph_snapshot(valid_at=valid_at, known_at=known_at)
 
 
-__all__ = ["TemporalGraph", "append_relationship_graph", "instrument_node"]
+__all__ = [
+    "NODE_TYPES", "RELATIONSHIP_TYPES", "TemporalGraph", "append_relationship_graph", "instrument_node",
+]

@@ -1,0 +1,10 @@
+{
+  "schema": "RAGNATELA_MARKET_MEMORY_V1",
+  "schema_version": 3,
+  "temporal_dimensions": ["source_timestamp", "first_available_timestamp", "receipt_timestamp", "correction_recorded_at"],
+  "query_filters": ["instrument", "timeframe", "source", "price_basis", "start", "end", "known_at", "quality", "version"],
+  "version_selection": ["AS_KNOWN", "LATEST", "ALL"],
+  "maximum_page_size": 500,
+  "revision_policy": "APPEND_ONLY",
+  "direct_database_access_for_consumers": false
+}
