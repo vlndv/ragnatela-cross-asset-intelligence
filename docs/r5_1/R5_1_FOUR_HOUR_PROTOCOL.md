@@ -1,6 +1,41 @@
 # R5.1 Four-Hour Protocol
 
-Status: `FROZEN_BLOCKED_BEFORE_START`
+Status: `CANDIDATE_02_FROZEN_READY_FOR_EXECUTION`
+
+Candidate-01 remains permanently classified `FOUR_HOUR_TEST_NOT_COMPLETED`; its zero-duration
+evidence is not combined with Candidate-02.
+
+## Candidate-02 activation record
+
+- Run identity: `R5_1-FOUR-HOUR-CANDIDATE-02`.
+- Executable source commit/tree: `75c5e24acfcd09a4f606bd3767d1ff56397c942f` /
+  `3ffd2400cfbd4bfb1bae9686568df21fac0663f6`.
+- Supervisor: fixed-window `qualification-run` around the existing collector, API and dashboard
+  readers; it has no provider, calculation or broker route of its own.
+- Configuration fingerprint:
+  `b31151a3d1d148703b8425adeaee0302779abbfca0e7b739475177885e7e3e94`.
+- Isolated state identity: `R5_1_CANDIDATE_STATE_02`.
+- Restored baseline database SHA-256:
+  `5d2a5847c92a46f8d769ae5b4f4ed2f5f34376583cda4e82ffeb104ab37c297f`.
+- Baseline: 55 observations, two relationships, two graph edges, two provider requests, zero gaps,
+  SQLite `ok`, snapshot fingerprint
+  `d56a4f6a8c6f69399cef5a8f96b3c5fb53f164ad2ab77b11c745b118ab78883f`.
+- Credential qualification reverified at `2026-12-04T14:10:57.881324Z`: Credential Manager,
+  OANDA practice, authentication PASS, endpoint PASS, XAUUSD PASS and XAGUSD PASS.
+- Provider registry: exactly `OANDA_PRACTICE_CANDLES`, `FEDERAL_RESERVE_BOARD_H10` and
+  `FEDERAL_RESERVE_BOARD_H15`, representing the frozen five-source set.
+- Separate-state live smoke at `2026-12-04T14:07:18.929399Z`: OANDA SUCCESS, 94 completed metal
+  observations, zero failures; H.10/H.15 correctly rate-limited against preserved six-hour cursors.
+- Host: Windows build 26200; Python 3.14.6; more than 286 GB free on the state volume; loopback API
+  port 8765 unused; no lease, stop sentinel or Candidate-02 evidence directory existed.
+- Windows Time service was stopped/manual and was not modified. Three independent NTP stripchart
+  samples were between -2.0611 and -2.0616 seconds. Candidate-02 requires absolute external clock
+  offset below five seconds at start and finish and uses monotonic time for elapsed qualification.
+- Pre-start regression: Python 3.11.16 274/274; Python 3.14.9 274/274; certified numerical suite
+  74/74; changed-path Ruff PASS.
+
+This activation record and all thresholds were frozen before the Candidate-02 clock began. The
+private state, credential, raw provider payloads and private runtime logs remain outside Git.
 
 ## Identity
 
