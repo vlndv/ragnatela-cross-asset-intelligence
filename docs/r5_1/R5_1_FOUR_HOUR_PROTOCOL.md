@@ -1,6 +1,6 @@
 # R5.1 Four-Hour Protocol
 
-Status: `CANDIDATE_03_FROZEN_READY_FOR_EXECUTION`
+Status: `CANDIDATE_03_COMPLETED_PASS`
 
 Candidate-01 remains permanently classified `FOUR_HOUR_TEST_NOT_COMPLETED`; its zero-duration
 evidence is not combined with Candidate-02.
@@ -77,6 +77,13 @@ stale-lease archival, restart, cursor continuity and SQLite integrity in 3.81348
 Candidate-03 retains the original 14,400-second duration, minute-60 adapter fault, minute-120
 verified process crash/stale-lease recovery and minute-180 online backup/restore schedule. No
 Candidate-02 elapsed time or favorable observation is credited to Candidate-03.
+
+## Candidate-03 disposition
+
+Candidate-03 started at `2026-12-04T16:19:14.964349Z`, stopped at
+`2026-12-04T20:19:15.537525Z`, and completed 14,400.573173 monotonic seconds. All frozen gates
+passed without threshold modification. Final classification:
+`FOUR_HOUR_SUPERVISED_ENDURANCE_PASS`.
 
 ## Identity
 

@@ -37,4 +37,6 @@ src/ragnatela/cli.py
 src/ragnatela/credential_config.py
 src/ragnatela/provider_check.py
 src/ragnatela/provider_registry.py
+src/ragnatela/supervised_qualification.py
 tests/test_r5_1_credential_provider.py
+tests/test_r5_1_supervised_qualification.py

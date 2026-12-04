@@ -11,4 +11,5 @@ Queries are bounded (`count=3` for provider-check; maximum 500), `granularity=M5
 errors fail closed. The module contains no generic method selector and no account/order/trade/
 position/transaction path. Cost is declared USD 0.
 
-This is an engineering endpoint audit. No authenticated R5.1 transmission occurred.
+Candidate-03 transmitted only these qualified endpoints. The request ledger contains 481 OANDA
+requests, no non-GET method, no URL credential and no account/order/trade/position/transaction path.

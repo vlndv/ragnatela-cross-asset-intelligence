@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "2.0",
   "task_id": "RAGNATELA_R5_1_OANDA_CREDENTIAL_AND_ENDURANCE",
   "branch": "research/r5-1-oanda-credential-endurance",
   "parent": {
@@ -7,65 +7,86 @@
     "tree": "ddc65ddee8922500078fa41767d771ec9bc4a851"
   },
   "protected_main": "5f99c50ea4ccb639dcd0c6699db9aec3cb91c9d7",
-  "implementation_commit": "ee9cb10f4d229a7063e98fe73147acdfa7275611",
-  "implementation_tree": "a9f95fa659cf9e81b67a3e69cff94da49f2619bb",
-  "software_version": "1.4.1.dev0",
-  "configuration_fingerprint": "c6baa76b01be92f14b2b51691070072eb496232ff726eb7e156a010b298b35e5",
-  "credential_audit": {
-    "classification": "CONFIGURATION_NOT_PRESENT",
-    "configuration": "OANDA_CREDENTIAL_CONFIGURATION_BLOCKED",
-    "authentication": "OANDA_AUTHENTICATION_NOT_ATTEMPTED",
-    "provider": "OANDA_PROVIDER_QUALIFICATION_BLOCKED",
-    "approved_sources_checked": [
-      "PROCESS_ENVIRONMENT",
-      "WINDOWS_CREDENTIAL_MANAGER"
-    ],
+  "software": {
+    "version": "1.4.1.dev0",
+    "supervisor_commit": "75c5e24acfcd09a4f606bd3767d1ff56397c942f",
+    "crash_recovery_fix_commit": "30f6dc5d0231d3676ccb4a6f0389f31630b67e86",
+    "candidate_03_source_tree": "56dbfbb124b4f733d679995ca5dc5819b3610521"
+  },
+  "credential": {
+    "source": "WINDOWS_CREDENTIAL_MANAGER",
+    "configuration": "OANDA_CREDENTIAL_CONFIGURATION_PASS",
+    "authentication": "OANDA_AUTHENTICATION_PASS",
+    "provider": "OANDA_READ_ONLY_MARKET_DATA_QUALIFIED",
+    "xauusd": "PASS",
+    "xagusd": "PASS",
     "secret_disclosed": false,
     "secret_copied": false,
-    "live_request_made": false
+    "account_or_execution_endpoint_accessed": false
   },
-  "endurance": {
-    "run_id": "R5_1-FOUR-HOUR-CANDIDATE-01",
-    "protocol_status": "FROZEN_BLOCKED_BEFORE_START",
-    "classification": "FOUR_HOUR_TEST_NOT_COMPLETED",
+  "candidate_03": {
+    "run_id": "R5_1-FOUR-HOUR-CANDIDATE-03",
+    "configuration_fingerprint": "79985343de3a62012fc4a695b5e0ca65f8161e69474db66110c9f5d0744cabab",
+    "classification": "FOUR_HOUR_SUPERVISED_ENDURANCE_PASS",
+    "started_at": "2026-12-04T16:19:14.964349Z",
+    "finished_at": "2026-12-04T20:19:15.537525Z",
     "planned_duration_seconds": 14400,
-    "actual_duration_seconds": 0,
-    "start_utc": null,
-    "finish_utc": null,
-    "collector_uptime_seconds": 0,
-    "provider_requests": 0,
-    "authentic_observations": 0,
-    "new_observations": 0,
+    "actual_duration_seconds": 14400.573173,
+    "collector_uptime_seconds": 14272.111624,
+    "provider_collection_runs": 242,
+    "provider_requests": 483,
+    "successful_provider_requests": 481,
+    "transient_http_504_requests": 2,
+    "authentic_observations_received": 98,
+    "new_observations_persisted": 147,
     "duplicate_rejections": 0,
-    "gap_records": 0
+    "new_gaps": 1,
+    "open_gaps_at_finish": 0,
+    "estimated_expenditure_usd": "0",
+    "sqlite_integrity": "ok"
+  },
+  "recovery": {
+    "network": "NETWORK_RECOVERY_PASS",
+    "process_crash": "PROCESS_CRASH_RECOVERY_PASS",
+    "lease": "LEASE_RECOVERY_PASS",
+    "cursor": "CURSOR_RECOVERY_PASS",
+    "database": "DATABASE_INTEGRITY_PASS",
+    "backup_restore": "BACKUP_RESTORE_PASS"
+  },
+  "continuity": {
+    "initial_observations": 222,
+    "final_observations": 369,
+    "initial_graph_edges": 54,
+    "final_graph_edges": 161,
+    "graph_orphans": 0,
+    "relationships_missing_provenance": 0,
+    "historical_snapshot_reproduced": true,
+    "historical_snapshot_fingerprint": "cdca41b5a92752d4126c60c144249886e0c4aff4c7492c2a12efdfc4d641b993",
+    "final_snapshot_fingerprint": "eb23d9afc88f9d124e0a645710edd071481b722a715927400a26d3fe7a06fec9"
+  },
+  "resources": {
+    "samples": 480,
+    "median_memory_bytes": 60196864,
+    "peak_memory_bytes": 60780544,
+    "collector_cpu_seconds_total": 24.625,
+    "database_growth_bytes": 1699840,
+    "peak_wal_bytes": 4128272,
+    "peak_queue_backlog": 0,
+    "api_latency_ms": {"median": 16.00109983701259, "p95": 33.15229993313551, "maximum": 44.53209997154772}
   },
   "validation": {
-    "python_3_11": {
-      "version": "3.11.16",
-      "passed": 271,
-      "failed": 0,
-      "duration_seconds": 38.15
-    },
-    "python_3_14": {
-      "version": "3.14.6",
-      "passed": 271,
-      "failed": 0,
-      "duration_seconds": 38.85
-    },
-    "numerical_fingerprints": {
-      "passed": 74,
-      "total": 74,
-      "duration_seconds": 22.35
-    },
+    "python_3_11": {"version": "3.11.16", "passed": 275, "failed": 0},
+    "python_3_14": {"version": "3.14.9", "passed": 275, "failed": 0},
+    "numerical_fingerprints": {"passed": 74, "total": 74},
     "ruff": "PASS",
     "compileall": "PASS",
     "twine": "PASS",
-    "installed_wheel_import": "PASS"
+    "installed_wheel": "PASS"
   },
   "artifacts": {
-    "wheel_sha256": "b5c8903c3e39411ae352c5202d5860ed23d4ffadc2ba508ef021a65e9b1cfc3c",
-    "sdist_sha256": "08960cd76a4cf2e8a5ffbb95b768036a45072201023b5e55b4c056fc6cd914d0",
-    "artifacts_tracked_in_git": false
+    "wheel_sha256": "aa5c8b25289b77d32d38f7b7d361f0f524330afc751b74696f5ce36458939622",
+    "sdist_sha256": "05597a5c93db8482333bc33b08fec34d7b1ca3fe0d5097d8a66a36015383f24c",
+    "tracked_in_git": false
   },
   "governance": {
     "research_only": true,
@@ -81,6 +102,6 @@
     "force_push": false,
     "merge_to_main": false,
     "release_tag": false,
-    "remote_sha_note": "The immutable remote branch SHA is verified after this manifest commit and reported with the final handoff; a commit cannot contain its own SHA."
+    "remote_sha_note": "Verified after the final evidence commit and reported in the operator handoff; a commit cannot contain its own SHA."
   }
 }

@@ -5,5 +5,7 @@ classification and request evidence. The diagnostic never returns a value, prefi
 hash, target inventory, username or account identifier. Existing recursive log redaction remains
 passing.
 
-Source and staged-content scans found only configuration names, blank examples and the clearly
-labelled `SYNTHETIC_TEST_VALUE` fixture. No real secret was read, copied, displayed or committed.
+The live credential was read only from the exact owner-provisioned target into provider memory.
+Source, evidence and staged-content scans found only configuration names, blank examples and the
+clearly labelled `SYNTHETIC_TEST_VALUE` fixture. No real secret was copied, displayed, logged,
+stored in evidence/SQLite or committed.

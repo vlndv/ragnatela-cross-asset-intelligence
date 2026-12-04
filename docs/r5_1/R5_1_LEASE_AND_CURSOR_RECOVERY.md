@@ -1,7 +1,11 @@
 # R5.1 Lease and Cursor Recovery
 
-No R5.1 lease or provider cursor was created. Existing lease/cursor recovery tests pass, including
-active-lease rejection, stale archival without manual deletion, cursor equality and graceful lease
-release.
+`LEASE_RECOVERY_PASS`; `CURSOR_RECOVERY_PASS`.
 
-R5.1 live status: `NOT_EXECUTED_PREREQUISITE_BLOCKED`.
+At minute 120 the supervisor verified the collector PID against the active lease before forced
+termination. An immediate lease acquisition was rejected. After the frozen 120-second stale period,
+the stale lease was archived and exactly one replacement collector started.
+
+Append-only table counts did not decrease, all provider cursors remained present, cursor update
+times did not regress and the OANDA position advanced from the pre-crash M5 interval to the first
+post-restart completed interval. SQLite was `ok` on both sides. No lease was manually deleted.

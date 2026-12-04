@@ -1,21 +1,21 @@
 # OANDA Credential Availability Audit
 
-Classification: `CONFIGURATION_NOT_PRESENT` and
-`OANDA_CREDENTIAL_CONFIGURATION_BLOCKED`.
+## Confirmed history
 
-R3 and R5 use the same two names: `RAGNATELA_ENABLE_OANDA_PRACTICE` and
-`RAGNATELA_OANDA_API_TOKEN`. Git history shows no alternate R3 loader or renamed variable. R3
-documents successful practice authentication with the owner's token through process-environment
-configuration. R5.1 presence-only checks found the token and enable flag absent from process, user
-and machine environment scopes.
+R3 used `RAGNATELA_OANDA_API_TOKEN` in its originating process environment. During the first R5.1
+audit the process, user and machine environments and exact Credential Manager target were empty.
+That absence was confirmed; the historical explanation that R3's value was process-scoped remains
+probable but cannot be proven retrospectively.
 
-The exact RAGNATELA Credential Manager target `RAGNATELA/OANDA/PRACTICE` was queried without
-enumeration and was absent. At `2026-12-04T13:15:34.314155Z` the process-environment diagnostic,
-and at `2026-12-04T13:15:34.877400Z` the Credential Manager diagnostic, both returned credential
-present NO, authentication not attempted and `CONFIGURATION_NOT_PRESENT`.
+The owner subsequently provisioned the existing authorized practice credential into the exact
+RAGNATELA generic target `RAGNATELA/OANDA/PRACTICE`. RAGNATELA selected it explicitly through
+`WINDOWS_CREDENTIAL_MANAGER`; it performed no target enumeration or fallback search.
 
-Confirmed cause: R5/R5.1 had no credential in an approved RAGNATELA configuration. The further
-explanation that R3's secret existed only in its originating process environment is consistent with
-the evidence but not provable from retained artifacts. No invalid, expired, revoked, rejected,
-entitlement or provider-unavailable conclusion is justified because no authenticated R5.1 request
-occurred.
+## Final classification
+
+- `OANDA_CREDENTIAL_CONFIGURATION_PASS`
+- `OANDA_AUTHENTICATION_PASS`
+- `OANDA_READ_ONLY_MARKET_DATA_QUALIFIED`
+
+No secret was copied from another project, displayed, hashed for evidence, written to SQLite or
+committed. No protected project was inspected for credentials.

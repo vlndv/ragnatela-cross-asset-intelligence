@@ -1,10 +1,14 @@
 # OANDA Bounded Connectivity Results
 
-Two secret-safe diagnostics executed and both stopped before network access:
+`OANDA_READ_ONLY_MARKET_DATA_QUALIFIED`.
 
-| Source | Credential | Authentication | XAUUSD | XAGUSD | Endpoint | Classification |
-|---|---|---|---|---|---|---|
-| Process environment | NO | NOT_ATTEMPTED | NOT_TESTED | NOT_TESTED | NOT_TESTED | CONFIGURATION_NOT_PRESENT |
-| Windows Credential Manager exact target | NO | NOT_ATTEMPTED | NOT_TESTED | NOT_TESTED | NOT_TESTED | CONFIGURATION_NOT_PRESENT |
+The owner-provisioned Windows Credential Manager entry passed the secret-safe diagnostic at
+`2026-12-04T13:56:09.389504Z`, `2026-12-04T13:57:45.480373Z`,
+`2026-12-04T14:10:57.881324Z` and `2026-12-04T16:18:22.213101Z`. Authentication, practice-host
+qualification and both metal entitlements passed without printing credential material.
 
-Provider requests: 0. Response bytes: 0. Expenditure: USD 0. No HTTP/provider status exists.
+Candidate-03 made 481 bounded OANDA candle requests: 479 succeeded and two initial attempts
+returned HTTP 504 (one XAUUSD and one XAGUSD). Both recovered within the existing bounded retry
+policy and did not produce a failed collection run or open gap. The run received and persisted 49
+completed MBA candles per metal. No account-state, trade, order, position or transaction endpoint
+was accessed.

@@ -1,8 +1,12 @@
 # R5.1 Network Recovery
 
-No qualified live provider configuration existed, so R5.1 did not repeat a live-targeted timeout or
-HTTP failure. The R5 adapter-level sequence `FAILED -> FAILED -> CIRCUIT_OPEN -> SUCCESS` and outage
-closure remains covered by the 271-test regression. R5 synthetic recovery evidence is preserved.
+`NETWORK_RECOVERY_PASS`.
 
-R5.1 classification: `NOT_EXECUTED_PREREQUISITE_BLOCKED`. No synthetic incident is presented as an
-actual OANDA outage.
+At minute 60 the verified collector stopped gracefully and the OANDA adapter received four
+deliberately injected timeout attempts. One collection run failed, one closed `TIMEOUTERROR` gap
+was recorded, existing observations remained intact, and the next authentic OANDA collection
+succeeded. Recovery completed in 8.504207 seconds with SQLite `ok` and zero open gaps.
+
+Separately, the live provider returned two real HTTP 504 responses (one metal each). Both succeeded
+on bounded retry and caused neither a failed collection run nor a persistent gap. Synthetic and
+actual provider evidence are not conflated.

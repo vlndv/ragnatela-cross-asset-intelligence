@@ -1,12 +1,12 @@
 # OANDA Instrument Entitlement Report
 
-`XAUUSD: NOT_TESTED`
+The bounded diagnostic and Candidate-03 live collection established:
 
-`XAGUSD: NOT_TESTED`
+- XAUUSD: `PASS`; 49 completed M5 MBA candles newly persisted.
+- XAGUSD: `PASS`; 49 completed M5 MBA candles newly persisted.
+- Practice environment and approved host: `PASS`.
+- Endpoint qualification and GET-only transport: `PASS`.
 
-The credential was absent, so authentication, entitlement, completed candle availability and
-authentic MBA components could not be evaluated. R3's historical qualification is preserved but is
-not substituted for a current R5.1 result.
-
-Classification: `OANDA_PROVIDER_QUALIFICATION_BLOCKED`. Neither
-`OANDA_READ_ONLY_MARKET_DATA_QUALIFIED` nor partial qualification is claimed.
+Authentic observations contain mid, bid and ask components and retain the flags that midpoint is
+not executable pricing and provider price count is not centralized volume. No other instrument was
+requested.

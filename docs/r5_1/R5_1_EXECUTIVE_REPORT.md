@@ -1,28 +1,24 @@
 # RAGNATELA R5.1 Executive Report
 
-R5.1 confirmed that R3 and R5 used the same process-environment configuration names. R3 retained
-evidence of successful use of the owner's practice token; R5.1 found no token or enable flag in
-process, user or machine environment scope, and no credential in the exact RAGNATELA Credential
-Manager target. The confirmed classification is `CONFIGURATION_NOT_PRESENT`. Whether R3's value was
-limited to its original shell is plausible but not retained as proof.
+R5.1 securely qualified the owner-provisioned OANDA practice credential, completed an independent
+four-hour five-source supervised run, and passed its scheduled recovery and continuity gates.
 
-R5.1 adds a fail-closed `provider-check --provider oanda --read-only` command and explicit
-RAGNATELA-only sources: process environment or `RAGNATELA/OANDA/PRACTICE` in Windows Credential
-Manager. The latter is never searched implicitly. The command exposes presence, source type,
-practice environment, authentication, two instrument entitlements, endpoint qualification, error
-class and UTC time—never secret material.
+Candidate-03 ran from `2026-12-04T16:19:14.964349Z` through
+`2026-12-04T20:19:15.537525Z` for 14,400.573173 monotonic seconds. It received 98 authentic metal
+candles and persisted those plus 49 derived gold/silver ratios. H.10 and H.15 were each checked once
+at their preserved six-hour cadence and correctly returned no new daily rows.
 
-Both allowed sources reported credential present NO. Consequently no authenticated request,
-collector, database, lease or live evidence was created. Authentication and XAUUSD/XAGUSD
-entitlements are NOT_TESTED. `OANDA_CREDENTIAL_CONFIGURATION_BLOCKED`,
-`OANDA_PROVIDER_QUALIFICATION_BLOCKED` and `FOUR_HOUR_TEST_NOT_COMPLETED` are the only defensible
-classifications.
+The adapter timeout recovered, the verified collector crash rejected an active lease and recovered
+after stale expiry, loopback API and eight-screen terminal reads remained independent, and both
+online and final backups restored exactly. Two genuine OANDA HTTP 504 attempts recovered within
+bounded retry. Final SQLite integrity was `ok`; historical known-at state reproduced; no duplicate,
+cursor regression, orphan edge, missing relationship provenance or uncontrolled process remained.
 
-Engineering remains green: 271 tests on Python 3.11.16 and 3.14.6; 74/74 numerical fingerprints;
-Ruff, compileall, wheel/sdist, Twine and clean-wheel import pass. R5 recovery, Market Memory, graph
-and read-only API qualifications remain preserved but are not misrepresented as new R5.1 live
-evidence.
+Resource evidence contains 480 samples: median working set 60,196,864 bytes, peak 60,780,544
+bytes, aggregate collector CPU time 24.625 seconds, peak WAL 4,128,272 bytes and peak queue zero.
+The database grew 1,699,840 bytes. API latency was 16.0011 ms median, 33.1523 ms P95 and 44.5321
+ms maximum across 480 expected results.
 
-No secret was copied/disclosed, no broker/account endpoint was accessed, no paid service was used,
-and no protected project, Task Scheduler, service account, 24-hour soak or production system was
-modified.
+This supports `FOUR_HOUR_SUPERVISED_ENDURANCE_PASS`, not 24/7 qualification. No service account or
+Task Scheduler task was created; no 24-hour soak ran; research and broker-execution prohibitions
+remain unchanged.
