@@ -14,6 +14,7 @@ from wsgiref.simple_server import WSGIRequestHandler, make_server
 from ragnatela.api import create_app, route_payload
 from ragnatela.canonical import canonical_json_bytes
 from ragnatela.config import ServiceConfig
+from ragnatela.endurance import EndurancePlan, run_bounded_endurance
 from ragnatela.historical_playback import replay_interval
 from ragnatela.live_processing import LiveRelationshipProcessor
 from ragnatela.logging_support import configure_logging
@@ -52,6 +53,15 @@ def parser() -> argparse.ArgumentParser:
     run = commands.add_parser("observatory-run", help="run the independent collector")
     run.add_argument("--once", action="store_true", help="perform one configured collection cycle")
     run.add_argument("--state-root", help="explicit absolute observatory state directory")
+    endurance = commands.add_parser("endurance-run", help="run an explicitly authorized fixed window")
+    endurance.add_argument("--run-id", required=True)
+    endurance.add_argument("--duration-seconds", required=True, type=float)
+    endurance.add_argument("--poll-seconds", type=float, default=60.0)
+    endurance.add_argument("--sample-seconds", type=float, default=30.0)
+    endurance.add_argument("--checkpoint-seconds", type=float, default=300.0)
+    endurance.add_argument("--authorization", required=True)
+    endurance.add_argument("--state-root", required=True)
+    endurance.add_argument("--evidence-root", required=True)
     commands.add_parser("observatory-status")
     commands.add_parser("observatory-stop")
     commands.add_parser("provider-health")
@@ -111,7 +121,7 @@ def main(argv: list[str] | None = None) -> int:
         return _write(payload)
     if args.command != "serve":
         observatory = ObservatoryConfig.from_environment()
-        if args.command == "observatory-run" and args.state_root:
+        if args.command in {"observatory-run", "endurance-run"} and args.state_root:
             root = Path(args.state_root)
             if not root.is_absolute():
                 raise ValueError("--state-root must be absolute")
@@ -125,6 +135,24 @@ def main(argv: list[str] | None = None) -> int:
                     return _write(service.run_once(store, heartbeat_state="STOPPED"))
             service.run_forever()
             return 0
+        if args.command == "endurance-run":
+            evidence_root = Path(args.evidence_root)
+            if not evidence_root.is_absolute():
+                raise ValueError("--evidence-root must be absolute")
+            plan = EndurancePlan(
+                run_id=args.run_id,
+                duration_seconds=args.duration_seconds,
+                poll_seconds=args.poll_seconds,
+                sample_seconds=args.sample_seconds,
+                checkpoint_seconds=args.checkpoint_seconds,
+                authorization=args.authorization,
+            )
+            return _write(run_bounded_endurance(
+                plan=plan,
+                config=replace(observatory, poll_seconds=args.poll_seconds),
+                providers=configured_providers(),
+                evidence_root=evidence_root,
+            ))
         if args.command == "observatory-stop":
             return _write({"status": "STOP_REQUESTED", "path": str(request_graceful_stop(observatory))})
         if args.command == "provider-health":

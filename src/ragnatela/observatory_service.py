@@ -24,6 +24,8 @@ from ragnatela.observatory_contracts import iso
 from ragnatela.observatory_providers import ObservatoryProvider, validate_batch
 from ragnatela.observatory_storage import ObservatoryStore
 
+_PROCESS_MONOTONIC_STARTED = time.monotonic()
+
 
 def now_utc() -> datetime:
     return datetime.now(UTC)
@@ -190,10 +192,13 @@ def resource_metrics(config: ObservatoryConfig, *, queue_backlog: int = 0,
         ).fetchone()[0])
     return {
         "process_id": os.getpid(),
+        "process_lifetime_seconds": round(time.monotonic() - _PROCESS_MONOTONIC_STARTED, 6),
         "process_cpu_seconds": round(time.process_time(), 6),
         "process_memory_bytes": _memory_bytes(),
         "disk_free_bytes": usage.free,
         "database_bytes": database_bytes,
+        "wal_bytes": config.database_path.with_name(config.database_path.name + "-wal").stat().st_size
+        if config.database_path.with_name(config.database_path.name + "-wal").exists() else 0,
         "queue_backlog": queue_backlog,
         "queue_limit": config.queue_limit,
         "pending_outcomes": pending,
@@ -365,6 +370,17 @@ class CollectorService:
                                 metrics=resource_metrics(self.config, store=store),
                             )
                             next_heartbeat = time.monotonic() + self.config.heartbeat_seconds
+                stop_requested = self.clock()
+                store.heartbeat(
+                    service_id=self.service_id, process_id=os.getpid(),
+                    started_at=self.started_at, heartbeat_at=stop_requested, state="STOP_REQUESTED",
+                    metrics=resource_metrics(self.config, store=store),
+                )
+                store.heartbeat(
+                    service_id=self.service_id, process_id=os.getpid(),
+                    started_at=self.started_at, heartbeat_at=self.clock(), state="FINAL_CHECKPOINT",
+                    metrics=resource_metrics(self.config, store=store),
+                )
                 store.heartbeat(
                     service_id=self.service_id, process_id=os.getpid(), started_at=self.started_at,
                     heartbeat_at=self.clock(), state="STOPPED", metrics=resource_metrics(self.config, store=store),
