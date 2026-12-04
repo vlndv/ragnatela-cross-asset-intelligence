@@ -1,6 +1,6 @@
 # R5.1 Four-Hour Protocol
 
-Status: `CANDIDATE_02_FROZEN_READY_FOR_EXECUTION`
+Status: `CANDIDATE_03_FROZEN_READY_FOR_EXECUTION`
 
 Candidate-01 remains permanently classified `FOUR_HOUR_TEST_NOT_COMPLETED`; its zero-duration
 evidence is not combined with Candidate-02.
@@ -36,6 +36,47 @@ evidence is not combined with Candidate-02.
 
 This activation record and all thresholds were frozen before the Candidate-02 clock began. The
 private state, credential, raw provider payloads and private runtime logs remain outside Git.
+
+## Candidate-02 disposition
+
+Candidate-02 started at `2026-12-04T14:11:57.422455Z` and stopped at
+`2026-12-04T16:13:56.654386Z`, an observed UTC window of 7,319.231931 seconds. It passed the
+minute-60 adapter-fault recovery but terminated at the minute-120 process-recovery acceptance gate.
+It is permanently classified `FOUR_HOUR_SUPERVISED_ENDURANCE_PARTIAL` and is not combined with any
+later run.
+
+The collector recovery itself preserved SQLite integrity, archived the stale lease and completed a
+successful post-restart OANDA cycle. The supervisor predicate incorrectly required exact equality
+of operational counters and cursor `updated_at` values after that cycle. The isolated correction
+requires append-only counts to be non-decreasing and provider cursor positions/timestamps to be
+non-regressing. A separate forced-crash smoke then passed active-lease rejection, `STALE` health,
+stale-lease archival, restart, cursor continuity and SQLite integrity in 3.813484 seconds.
+
+## Candidate-03 activation record
+
+- Run identity: `R5_1-FOUR-HOUR-CANDIDATE-03`.
+- Corrected executable source commit/tree: `30f6dc5d0231d3676ccb4a6f0389f31630b67e86` /
+  `56dbfbb124b4f733d679995ca5dc5819b3610521`.
+- Configuration fingerprint:
+  `79985343de3a62012fc4a695b5e0ca65f8161e69474db66110c9f5d0744cabab`.
+- Isolated state identity: `R5_1_CANDIDATE_STATE_03`.
+- Supported post-Candidate-02 backup and restored state SHA-256:
+  `a2b948a7b7e5b8569a73fdbb7df71e89cca7eb87f3518c8c1566efa1cf8fa9e0`.
+- Preserved baseline: 222 observations, 54 relationships, 54 graph edges, 244 provider requests,
+  two pending prospective outcomes, SQLite `ok`, deterministic snapshot fingerprint
+  `cdca41b5a92752d4126c60c144249886e0c4aff4c7492c2a12efdfc4d641b993`.
+- Credential qualification reverified at `2026-12-04T16:18:22.213101Z`: Credential Manager,
+  OANDA practice, authentication PASS, endpoint PASS, XAUUSD PASS and XAGUSD PASS.
+- Provider registry remains exactly the frozen three adapters/five sources.
+- No lease, stop sentinel, Candidate-03 evidence directory or loopback port 8765 listener existed.
+- Free state-volume capacity exceeded 289 GB. Three external clock samples were between -2.5543 and
+  -2.5549 seconds, within the frozen five-second boundary. Windows settings were not changed.
+- Pre-start regression: Python 3.11.16 275/275; Python 3.14.9 275/275; certified numerical suite
+  74/74; changed-path Ruff PASS; corrected forced-crash smoke PASS.
+
+Candidate-03 retains the original 14,400-second duration, minute-60 adapter fault, minute-120
+verified process crash/stale-lease recovery and minute-180 online backup/restore schedule. No
+Candidate-02 elapsed time or favorable observation is credited to Candidate-03.
 
 ## Identity
 
