@@ -575,6 +575,16 @@ class ObservatoryStore:
         )
         self.connection.commit()
 
+    def close_open_gaps(self, provider: str, *, ended_at: datetime) -> int:
+        """Close durable provider outages only after a successful available response."""
+        self._write_guard()
+        cursor = self.connection.execute(
+            "UPDATE data_gaps SET ended_at=? WHERE provider=? AND ended_at IS NULL",
+            (iso(ended_at), provider),
+        )
+        self.connection.commit()
+        return int(cursor.rowcount)
+
     def append_relationship(self, record: RelationshipRecord) -> bool:
         self._write_guard()
         p = record.payload()

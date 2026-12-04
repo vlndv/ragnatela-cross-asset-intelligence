@@ -1,0 +1,53 @@
+{
+  "schema": "RAGNATELA_R5_FINAL_MANIFEST_V1",
+  "task_id": "RAGNATELA_R5_WINDOWS_ENDURANCE_AND_RECOVERY",
+  "branch": "research/r5-windows-endurance-qualification",
+  "parent_commit": "3f53b567c6019104c4f04a4197ba4a5cb2acdff5",
+  "parent_tree": "08a7f6ed64f0a19502a58805fe6c592b6cfbe631",
+  "protected_main": "5f99c50ea4ccb639dcd0c6699db9aec3cb91c9d7",
+  "pre_live_source_commit": "f80d6bd334dcc9b9cd7a8ee0e06cf46fc3fdd36c",
+  "pre_live_source_tree": "b656de1da3840057086feb9c1127191575a2be8d",
+  "package_version": "1.4.0.dev0",
+  "validation": {
+    "python_3_11": "262 passed",
+    "python_3_14": "262 passed",
+    "r3_r10_r12_fingerprints": "74 passed",
+    "ruff": "pass",
+    "compileall": "pass",
+    "twine": "pass",
+    "clean_wheel_import": "pass"
+  },
+  "artifacts": {
+    "wheel_sha256": "e63262c98163231f24bc9e676b388d901962e8b2e3655a7652ffd54f614a6e0c",
+    "sdist_sha256": "e75156b7e4678946bce76ef7e06b1dfe4c79f392817498051c04065947c83e78"
+  },
+  "execution": {
+    "four_hour_classification": "FOUR_HOUR_SUPERVISED_ENDURANCE_PARTIAL",
+    "frozen_four_hour_test": "FOUR_HOUR_TEST_NOT_COMPLETED",
+    "partial_run_id": "R5-20261204-PARTIAL-FED-01",
+    "partial_elapsed_seconds": 180.0,
+    "authentic_observations": 54,
+    "new_records": 55,
+    "provider_requests": 2,
+    "provider_failures": 0,
+    "duplicates": 0,
+    "estimated_expenditure_usd": "0"
+  },
+  "recovery": {
+    "network": "NETWORK_RECOVERY_PASS_SYNTHETIC",
+    "process_crash": "PROCESS_CRASH_RECOVERY_PASS_SYNTHETIC",
+    "lease": "LEASE_RECOVERY_PASS_SYNTHETIC",
+    "cursor": "CURSOR_RECOVERY_PASS_SYNTHETIC",
+    "database": "DATABASE_INTEGRITY_PASS",
+    "backup_restore": "BACKUP_RESTORE_PASS"
+  },
+  "governance": [
+    "RAGNATELA_RESEARCH_ONLY",
+    "WINDOWS_SERVICE_ACCOUNT_NOT_PROVISIONED",
+    "TASK_SCHEDULER_INSTALLATION_NOT_AUTHORIZED",
+    "TWENTY_FOUR_HOUR_SOAK_NOT_EXECUTED",
+    "NOT_24_7_SOAK_QUALIFIED",
+    "NO_DEFENSIBLE_CANDIDATE",
+    "NOT_AUTHORIZED_FOR_BROKER_EXECUTION"
+  ]
+}

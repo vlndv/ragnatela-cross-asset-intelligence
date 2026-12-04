@@ -276,6 +276,8 @@ class CollectorService:
                         duplicates += 1
                 if batch.next_cursor is not None:
                     store.set_cursor(provider.provider_id, "DEFAULT", batch.next_cursor, as_of)
+                if batch.source_status == "AVAILABLE":
+                    store.close_open_gaps(provider.provider_id, ended_at=as_of)
                 if batch.source_status in {"CLOSED", "UNAVAILABLE"}:
                     reason = batch.gap_reason or batch.source_status
                     store.record_gap(

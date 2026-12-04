@@ -106,6 +106,21 @@ default, so an unconfigured service records health without inventing observation
 Automatic startup is not installed by this repository; an owner-reviewed service
 definition can be generated with `ragnatela service-spec`.
 
+Bounded endurance collection requires an explicit duration, unique identity,
+private evidence root and authorization marker. Runs of up to four hours require
+`R5_BOUNDED_SUPERVISED`; the prepared 24-hour harness additionally requires the
+owner-controlled `R5_OWNER_APPROVED_24H_SOAK` marker and separate authorization:
+
+```powershell
+ragnatela endurance-run --run-id R5-SUPERVISED-01 --duration-seconds 14400 `
+  --poll-seconds 60 --sample-seconds 30 --checkpoint-seconds 300 `
+  --authorization R5_BOUNDED_SUPERVISED `
+  --state-root C:\Private\RAGNATELA\state --evidence-root C:\Private\RAGNATELA\evidence
+```
+
+The harness has a fixed monotonic deadline, zero-expenditure ceiling, atomic
+checkpoints and no automatic startup or perpetual restart loop.
+
 Live providers require explicit process configuration:
 
 ```text

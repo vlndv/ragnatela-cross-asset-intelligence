@@ -154,6 +154,42 @@ def test_injected_provider_failure_is_bounded_and_recovers(tmp_path: Path) -> No
         assert store.connection.execute(
             "SELECT COUNT(*) FROM collection_runs WHERE status='FAILED'"
         ).fetchone()[0] == 1
+        assert store.connection.execute(
+            "SELECT COUNT(*) FROM data_gaps WHERE ended_at IS NULL"
+        ).fetchone()[0] == 0
+
+
+def test_circuit_breaker_blocks_then_recovers_and_closes_outage(tmp_path: Path) -> None:
+    delegate = StaticFixtureProvider("TEST_PROVIDER", ())
+    provider = FaultInjectingProvider(delegate, frozenset({1, 2}))
+    times = [T0]
+    config = ObservatoryConfig(
+        state_root=tmp_path,
+        reconnect_attempts=0,
+        circuit_failure_threshold=2,
+        circuit_reset_seconds=1,
+        heartbeat_seconds=1,
+        lease_stale_seconds=5,
+    )
+    with ObservatoryStore(config.database_path) as store:
+        service = CollectorService(config, (provider,), clock=lambda: times[0])
+        first = service.run_once(store, as_of=times[0])
+        times[0] += timedelta(milliseconds=100)
+        second = service.run_once(store, as_of=times[0])
+        times[0] += timedelta(milliseconds=100)
+        blocked = service.run_once(store, as_of=times[0])
+        assert first["providers"]["TEST_PROVIDER"]["status"] == "FAILED"
+        assert second["providers"]["TEST_PROVIDER"]["status"] == "FAILED"
+        assert blocked["providers"]["TEST_PROVIDER"]["status"] == "CIRCUIT_OPEN"
+        assert store.connection.execute(
+            "SELECT COUNT(*) FROM data_gaps WHERE ended_at IS NULL"
+        ).fetchone()[0] == 2
+        times[0] += timedelta(seconds=1)
+        recovered = service.run_once(store, as_of=times[0])
+        assert recovered["providers"]["TEST_PROVIDER"]["status"] == "SUCCESS"
+        assert store.connection.execute(
+            "SELECT COUNT(*) FROM data_gaps WHERE ended_at IS NULL"
+        ).fetchone()[0] == 0
 
 
 def test_duplicate_observation_is_rejected_without_cursor_regression(tmp_path: Path) -> None:
