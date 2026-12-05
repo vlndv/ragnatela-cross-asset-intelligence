@@ -395,6 +395,10 @@ def run_r6_qualification(
     receipt_sha256 = validate_owner_authorization(
         plan=plan, config=config, provider_ids=provider_ids, environment=environment
     )
+    runtime_environment = os.environ if environment is None else environment
+    credential_source = runtime_environment.get(
+        "RAGNATELA_OANDA_CREDENTIAL_SOURCE", "NOT_CONFIGURED"
+    )
     paths = _checkpoint_paths(evidence_root)
     started_now = clock().astimezone(UTC)
     checkpoint: dict[str, Any]
@@ -486,9 +490,7 @@ def run_r6_qualification(
             "actual_elapsed_seconds": round(elapsed, 6),
             "segment_count": segment_count,
             "state_root_identity": state_root_identity(config.state_root),
-            "credential_source_classification": (
-                "WINDOWS_CREDENTIAL_MANAGER" if plan.mode == "24H" else "NOT_USED_BY_OFFLINE_SMOKE"
-            ),
+            "credential_source_classification": credential_source,
             "configured_provider_ids": list(provider_ids),
             "timeline": timeline,
             "current_counts": _counts(store),
