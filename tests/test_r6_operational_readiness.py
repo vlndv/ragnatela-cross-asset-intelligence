@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import http.client
 import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -7,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from ragnatela.live_providers import ReadOnlyHttpsTransport, ReadOnlyTransportError
 from ragnatela.observatory_config import ObservatoryConfig
 from ragnatela.observatory_providers import ProviderBatch
 from ragnatela.observatory_storage import ObservatoryStore
@@ -193,6 +195,44 @@ def test_monitoring_detects_wal_growth_without_modifying_database(tmp_path: Path
             minimum_disk_free_bytes=0, maximum_wal_bytes=16,
         )
         assert "EXCESSIVE_WAL_GROWTH" in {row["alert_type"] for row in alerts}
+
+
+@pytest.mark.parametrize(("status", "rate_limit"), [(504, "NOT_OBSERVED"), (429, "OBSERVED")])
+def test_http_504_and_429_are_detected_and_redacted(
+    monkeypatch: pytest.MonkeyPatch, status: int, rate_limit: str,
+) -> None:
+    class Response:
+        def __init__(self) -> None:
+            self.status = status
+
+        def read(self, _maximum: int) -> bytes:
+            return b"{}"
+
+    class Connection:
+        def __init__(self, *_args: object, **_kwargs: object) -> None:
+            pass
+
+        def request(self, *_args: object, **_kwargs: object) -> None:
+            pass
+
+        def getresponse(self) -> Response:
+            return Response()
+
+        def close(self) -> None:
+            pass
+
+    monkeypatch.setattr(http.client, "HTTPSConnection", Connection)
+    transport = ReadOnlyHttpsTransport(
+        provider="R6_TEST", allowed_host="example.invalid",
+        allowed_paths=frozenset({"/read-only"}), authorization="Bearer secret",
+    )
+    with pytest.raises(ReadOnlyTransportError, match=f"HTTP {status}"):
+        transport.get("/read-only", {}, endpoint_class="SIMULATED", retry_count=2)
+    ledger = transport.drain_request_ledger()
+    assert ledger[0]["status_code"] == status
+    assert ledger[0]["rate_limit_state"] == rate_limit
+    assert ledger[0]["retry_count"] == 2
+    assert "secret" not in json.dumps(ledger)
 
 
 def test_r6_source_has_no_execution_or_startup_installation_routes() -> None:

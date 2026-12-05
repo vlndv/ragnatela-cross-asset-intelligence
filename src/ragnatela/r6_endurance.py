@@ -174,7 +174,8 @@ def validate_owner_authorization(
     """Validate every separately required owner decision and return its SHA-256."""
     if plan.mode == "SMOKE":
         return None
-    assert plan.authorization_receipt is not None
+    if plan.authorization_receipt is None:
+        raise PermissionError("R6 owner authorization receipt is absent")
     receipt_path = Path(plan.authorization_receipt).expanduser().resolve()
     receipt = _read_authorization_receipt(receipt_path)
     required = {
@@ -256,13 +257,20 @@ def _distribution(values: list[float]) -> dict[str, float | None]:
 
 
 def _counts(store: ObservatoryStore) -> dict[str, int]:
-    tables = (
-        "observations", "relationships", "graph_edges", "prospective_events",
-        "prospective_outcomes", "provider_requests", "data_gaps",
-    )
     return {
-        table: int(store.connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
-        for table in tables
+        "observations": int(store.connection.execute("SELECT COUNT(*) FROM observations").fetchone()[0]),
+        "relationships": int(store.connection.execute("SELECT COUNT(*) FROM relationships").fetchone()[0]),
+        "graph_edges": int(store.connection.execute("SELECT COUNT(*) FROM graph_edges").fetchone()[0]),
+        "prospective_events": int(
+            store.connection.execute("SELECT COUNT(*) FROM prospective_events").fetchone()[0]
+        ),
+        "prospective_outcomes": int(
+            store.connection.execute("SELECT COUNT(*) FROM prospective_outcomes").fetchone()[0]
+        ),
+        "provider_requests": int(
+            store.connection.execute("SELECT COUNT(*) FROM provider_requests").fetchone()[0]
+        ),
+        "data_gaps": int(store.connection.execute("SELECT COUNT(*) FROM data_gaps").fetchone()[0]),
     }
 
 
@@ -696,7 +704,7 @@ def run_r6_qualification(
             _atomic_json(paths["private"], checkpoint)
             return summary
     finally:
-        api_token = ""
+        del api_token
         if server is not None:
             server.shutdown()
             server.server_close()
