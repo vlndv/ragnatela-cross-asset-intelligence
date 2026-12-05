@@ -25,8 +25,18 @@ from ragnatela.observatory_service import CollectorService, request_graceful_sto
 from ragnatela.observatory_storage import ObservatoryStore
 from ragnatela.provider_check import check_oanda_read_only
 from ragnatela.provider_registry import configured_providers
+from ragnatela.r6_endurance import (
+    R6_FULL_DURATION_SECONDS,
+    R6_SMOKE_AUTHORIZATION,
+    R6EndurancePlan,
+    run_r6_qualification,
+)
 from ragnatela.research_memory import answer_question
-from ragnatela.service_spec import linux_systemd_unit, windows_task_xml
+from ragnatela.service_spec import (
+    linux_systemd_unit,
+    windows_r6_qualification_task_xml,
+    windows_task_xml,
+)
 from ragnatela.supervised_qualification import SupervisedSchedule, run_supervised_qualification
 from ragnatela.temporal_graph import TemporalGraph
 from ragnatela.terminal_dashboard import run_dashboard
@@ -72,6 +82,18 @@ def parser() -> argparse.ArgumentParser:
     qualification.add_argument("--state-root", required=True)
     qualification.add_argument("--evidence-root", required=True)
     qualification.add_argument("--api-port", required=True, type=int)
+    r6 = commands.add_parser(
+        "r6-qualification-run", help="run a receipt-gated R6 smoke or fixed 24-hour qualification"
+    )
+    r6.add_argument("--run-id", required=True)
+    r6.add_argument("--mode", choices=("smoke", "24h"), required=True)
+    r6.add_argument("--duration-seconds", type=float)
+    r6.add_argument("--state-root", required=True)
+    r6.add_argument("--evidence-root", required=True)
+    r6.add_argument("--authorization-receipt")
+    r6.add_argument("--candidate-commit", required=True)
+    r6.add_argument("--api-port", type=int, default=0)
+    r6.add_argument("--resume", action="store_true")
     commands.add_parser("observatory-status")
     commands.add_parser("observatory-stop")
     commands.add_parser("provider-health")
@@ -110,6 +132,17 @@ def parser() -> argparse.ArgumentParser:
     specification.add_argument("--platform", choices=("windows", "linux"), required=True)
     specification.add_argument("--executable", required=True)
     specification.add_argument("--principal-id", help="dedicated least-privilege Windows account SID")
+    specification.add_argument("--working-directory")
+    r6_specification = commands.add_parser("r6-task-spec")
+    r6_specification.add_argument("--executable", required=True)
+    r6_specification.add_argument("--principal-id", required=True)
+    r6_specification.add_argument("--state-root", required=True)
+    r6_specification.add_argument("--evidence-root", required=True)
+    r6_specification.add_argument("--authorization-receipt", required=True)
+    r6_specification.add_argument("--run-id", required=True)
+    r6_specification.add_argument("--candidate-commit", required=True)
+    r6_specification.add_argument("--api-port", required=True, type=int)
+    r6_specification.add_argument("--working-directory")
     return result
 
 
@@ -134,7 +167,7 @@ def main(argv: list[str] | None = None) -> int:
         return _write(payload)
     if args.command != "serve":
         observatory = ObservatoryConfig.from_environment()
-        if args.command in {"observatory-run", "endurance-run", "qualification-run"} and args.state_root:
+        if args.command in {"observatory-run", "endurance-run", "qualification-run", "r6-qualification-run"} and args.state_root:
             root = Path(args.state_root)
             if not root.is_absolute():
                 raise ValueError("--state-root must be absolute")
@@ -179,6 +212,37 @@ def main(argv: list[str] | None = None) -> int:
                 schedule=SupervisedSchedule(),
                 api_port=args.api_port,
             ))
+        if args.command == "r6-qualification-run":
+            evidence_root = Path(args.evidence_root)
+            if not evidence_root.is_absolute():
+                raise ValueError("--evidence-root must be absolute")
+            mode = args.mode.upper()
+            duration = (R6_FULL_DURATION_SECONDS if mode == "24H"
+                        else (args.duration_seconds if args.duration_seconds is not None else 120.0))
+            if mode == "24H" and args.duration_seconds not in {None, R6_FULL_DURATION_SECONDS}:
+                raise ValueError("24h mode duration is frozen at 86,400 seconds")
+            plan = R6EndurancePlan(
+                run_id=args.run_id,
+                mode=mode,
+                duration_seconds=duration,
+                poll_seconds=60.0 if mode == "24H" else min(5.0, duration),
+                sample_seconds=30.0 if mode == "24H" else min(2.0, duration),
+                checkpoint_seconds=300.0 if mode == "24H" else min(5.0, duration),
+                reader_probe_seconds=300.0 if mode == "24H" else min(5.0, duration),
+                backup_seconds=21_600.0 if mode == "24H" else max(0.01, duration / 2),
+                candidate_commit=args.candidate_commit,
+                api_port=args.api_port,
+                authorization=R6_SMOKE_AUTHORIZATION if mode == "SMOKE" else None,
+                authorization_receipt=(Path(args.authorization_receipt)
+                                       if args.authorization_receipt else None),
+            )
+            return _write(run_r6_qualification(
+                plan=plan,
+                config=replace(observatory, poll_seconds=plan.poll_seconds),
+                providers=configured_providers(),
+                evidence_root=evidence_root,
+                resume=args.resume,
+            ))
         if args.command == "observatory-stop":
             return _write({"status": "STOP_REQUESTED", "path": str(request_graceful_stop(observatory))})
         if args.command == "provider-health":
@@ -205,9 +269,21 @@ def main(argv: list[str] | None = None) -> int:
             content = (windows_task_xml(
                 executable=Path(args.executable), state_root=observatory.state_root,
                 principal_id=args.principal_id,
+                working_directory=Path(args.working_directory) if args.working_directory else None,
             )
                        if args.platform == "windows" else
                        linux_systemd_unit(executable=Path(args.executable), state_root=observatory.state_root))
+            sys.stdout.write(content)
+            return 0
+        if args.command == "r6-task-spec":
+            content = windows_r6_qualification_task_xml(
+                executable=Path(args.executable), state_root=Path(args.state_root),
+                evidence_root=Path(args.evidence_root),
+                authorization_receipt=Path(args.authorization_receipt),
+                principal_id=args.principal_id, run_id=args.run_id,
+                candidate_commit=args.candidate_commit, api_port=args.api_port,
+                working_directory=Path(args.working_directory) if args.working_directory else None,
+            )
             sys.stdout.write(content)
             return 0
         if args.command == "restore":

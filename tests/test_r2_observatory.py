@@ -439,7 +439,9 @@ def test_service_specs_are_generated_but_not_installed(tmp_path: Path) -> None:
     executable = tmp_path / "ragnatela.exe"
     windows = windows_task_xml(executable=executable, state_root=tmp_path, principal_id="S-1-5-21-1000")
     linux = linux_systemd_unit(executable=executable, state_root=tmp_path)
-    assert "BootTrigger" in windows and "IgnoreNew" in windows and "S-1-5-21-1000" in windows
+    assert "BootTrigger" not in windows and "<Triggers />" in windows
+    assert "IgnoreNew" in windows and "S-1-5-21-1000" in windows
+    assert "<ExecutionTimeLimit>PT25H</ExecutionTimeLimit>" in windows
     assert "observatory-run" in windows
     assert "Restart=on-failure" in linux and "NoNewPrivileges=true" in linux
     assert not list(tmp_path.glob("*.xml"))

@@ -73,6 +73,8 @@ def evaluate_operational_health(
     cursor_stale_seconds: int = 28_800,
     backup_path: Path | None = None,
     backup_stale_seconds: int = 86_400,
+    maximum_wal_bytes: int = 134_217_728,
+    maximum_database_bytes: int | None = None,
 ) -> list[dict[str, Any]]:
     moment = utc(now)
     alerts: list[dict[str, Any]] = []
@@ -120,9 +122,22 @@ def evaluate_operational_health(
     if stalled:
         alerts.append(_alert("STALLED_CURSOR", "WARNING", moment, {"cursor_count": stalled}))
     if database_path:
-        free = shutil.disk_usage(Path(database_path).resolve().parent).free
+        resolved_database = Path(database_path).resolve()
+        free = shutil.disk_usage(resolved_database.parent).free
         if free < minimum_disk_free_bytes:
             alerts.append(_alert("DISK_EXHAUSTION_RISK", "CRITICAL", moment, {"free_bytes": free}))
+        wal = resolved_database.with_name(resolved_database.name + "-wal")
+        wal_bytes = wal.stat().st_size if wal.is_file() else 0
+        if wal_bytes > maximum_wal_bytes:
+            alerts.append(_alert("EXCESSIVE_WAL_GROWTH", "WARNING", moment, {
+                "wal_bytes": wal_bytes, "maximum_wal_bytes": maximum_wal_bytes,
+            }))
+        if (maximum_database_bytes is not None and resolved_database.is_file()
+                and resolved_database.stat().st_size > maximum_database_bytes):
+            alerts.append(_alert("EXCESSIVE_DATABASE_GROWTH", "WARNING", moment, {
+                "database_bytes": resolved_database.stat().st_size,
+                "maximum_database_bytes": maximum_database_bytes,
+            }))
     if backup_path:
         backup = Path(backup_path).resolve()
         if not backup.is_file():
