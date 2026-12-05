@@ -10,7 +10,7 @@ The private receipt must be JSON with these exact values plus an offset-aware `a
   "decision": "AUTHORIZED",
   "protocol_version": "RAGNATELA_R6_24H_PROTOCOL_V1",
   "approved_run_id": "OWNER_ASSIGNED_UNIQUE_ID",
-  "candidate_commit": "b746a1cefb8c7bf893dddfd9caf201f3a7bba850",
+  "candidate_commit": "4e0208c920c448732143b681d1dd9e8100d9d282",
   "source_configuration": [
     "OANDA_XAUUSD_COMPLETED_M5",
     "OANDA_XAGUSD_COMPLETED_M5",
@@ -48,7 +48,7 @@ $env:RAGNATELA_OANDA_CREDENTIAL_TARGET = 'RAGNATELA/OANDA/PRACTICE'
 $env:RAGNATELA_ENABLE_OANDA_PRACTICE = 'true'
 $env:RAGNATELA_ENABLE_FEDERAL_RESERVE_H10 = 'true'
 $env:RAGNATELA_ENABLE_FEDERAL_RESERVE_H15 = 'true'
-ragnatela r6-qualification-run --run-id OWNER_ASSIGNED_UNIQUE_ID --mode 24h --state-root C:\RAGNATELA\state --evidence-root C:\RAGNATELA\private-evidence --authorization-receipt C:\RAGNATELA\private\authorization.json --candidate-commit b746a1cefb8c7bf893dddfd9caf201f3a7bba850 --api-port 8765
+ragnatela r6-qualification-run --run-id OWNER_ASSIGNED_UNIQUE_ID --mode 24h --state-root C:\RAGNATELA\state --evidence-root C:\RAGNATELA\private-evidence --authorization-receipt C:\RAGNATELA\private\authorization.json --candidate-commit 4e0208c920c448732143b681d1dd9e8100d9d282 --api-port 8765
 ```
 
 Do not run this command until the receipt and actual paths have been independently reviewed.

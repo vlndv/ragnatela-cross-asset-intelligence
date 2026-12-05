@@ -1,0 +1,74 @@
+{
+  "schema": "RAGNATELA_R6_FINAL_MANIFEST_V1",
+  "task_id": "RAGNATELA_R6_24H_ENDURANCE_WINDOWS_READINESS",
+  "parent_sha": "d08e4e404507b1aa54df79fa65823da50ec9cd1c",
+  "parent_tree": "af63de165a22b170f9fdc251dc6ba39a339f3abb",
+  "protected_main_sha": "5f99c50ea4ccb639dcd0c6699db9aec3cb91c9d7",
+  "engineering_candidate_sha": "4e0208c920c448732143b681d1dd9e8100d9d282",
+  "protocol_version": "RAGNATELA_R6_24H_PROTOCOL_V1",
+  "branch": "research/r6-24h-windows-qualification",
+  "classifications": [
+    "R6_ENGINEERING_PASS",
+    "R6_24H_NOT_EXECUTED",
+    "WINDOWS_SERVICE_IDENTITY_REVIEW_PASS",
+    "WINDOWS_SERVICE_ACCOUNT_NOT_CREATED",
+    "TASK_SCHEDULER_INSTALLATION_NOT_AUTHORIZED",
+    "WINDOWS_REBOOT_RECOVERY_NOT_TESTED",
+    "WINDOWS_UNATTENDED_DEPLOYMENT_NOT_AUTHORIZED",
+    "MARKET_MEMORY_ENGINEERING_PASS",
+    "TEMPORAL_GRAPH_ENGINEERING_PASS",
+    "READ_ONLY_INTELLIGENCE_API_PASS",
+    "INSUFFICIENT_PROSPECTIVE_EVIDENCE",
+    "NO_DEFENSIBLE_CANDIDATE",
+    "RAGNATELA_RESEARCH_ONLY"
+  ],
+  "credential_check": {
+    "source": "WINDOWS_CREDENTIAL_MANAGER",
+    "present": true,
+    "authentication": "PASS",
+    "xauusd": "PASS",
+    "xagusd": "PASS",
+    "endpoint_qualification": "PASS"
+  },
+  "smoke": {
+    "run_id": "R6-SMOKE-20261205-A",
+    "candidate_sha": "b746a1cefb8c7bf893dddfd9caf201f3a7bba850",
+    "classification": "R6_ENGINEERING_SMOKE_PASS",
+    "actual_elapsed_seconds": 15.0,
+    "collector_uptime_seconds": 15.0,
+    "provider_requests": 4,
+    "authentic_observations_received": 150,
+    "new_observations_persisted": 151,
+    "duplicates_prevented": 0,
+    "new_gaps": 1,
+    "open_gaps_at_finish": 0,
+    "peak_working_set_bytes": 40345600,
+    "maximum_wal_bytes": 3081792,
+    "expenditure_usd": "0"
+  },
+  "full_24h": {
+    "authorization_present": false,
+    "started": false,
+    "actual_elapsed_seconds": 0,
+    "classification": "R6_24H_NOT_EXECUTED"
+  },
+  "validation": {
+    "python_3_11": "284 passed",
+    "python_3_14": "284 passed",
+    "numerical_fingerprints": "74/74 passed",
+    "ruff": "PASS",
+    "bandit_r6": "PASS_ZERO_FINDINGS",
+    "dependency_audit": "NO_KNOWN_VULNERABILITIES",
+    "wheel_sha256": "681eb75fa5fbcdd75210054a404e99a7ec998684d53f40dbfebe930804be2378",
+    "sdist_sha256": "e410746a9c2cd8b33a9c9e553e15306790c05a12a24a63ef2103cee9d1a6ba8c",
+    "license": "Apache-2.0"
+  },
+  "publication": {
+    "normal_push_only": true,
+    "main_unchanged": true,
+    "merge": false,
+    "release_tag": false,
+    "package_upload": false,
+    "remote_sha_verified_after_push": true
+  }
+}

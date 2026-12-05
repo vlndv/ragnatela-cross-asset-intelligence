@@ -1,7 +1,7 @@
 {
   "schema": "RAGNATELA_R6_PUBLIC_EXECUTION_LEDGER_V1",
   "protocol_version": "RAGNATELA_R6_24H_PROTOCOL_V1",
-  "candidate_commit": "b746a1cefb8c7bf893dddfd9caf201f3a7bba850",
+  "candidate_commit": "4e0208c920c448732143b681d1dd9e8100d9d282",
   "classification": "R6_24H_NOT_EXECUTED",
   "authorization_receipt_present": false,
   "full_run_started": false,

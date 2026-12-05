@@ -9,7 +9,7 @@ The prompt that requested R6 is not a 24-hour execution receipt. No conforming r
 Therefore the full soak is `R6_24H_NOT_EXECUTED` and the repository is
 `READY_FOR_24H_OWNER_AUTHORIZATION`.
 
-The engineering candidate is `b746a1cefb8c7bf893dddfd9caf201f3a7bba850`. The full run may start
+The engineering candidate is `4e0208c920c448732143b681d1dd9e8100d9d282`. The full run may start
 only when a private JSON receipt satisfies every field in `R6_24H_AUTHORIZATION_GATE.md` and matches
 the actual state-root fingerprint, provider registry, credential source, candidate commit, run ID,
 Windows environment, zero-cost ceiling, recovery policy, and 86,400-second boundary.

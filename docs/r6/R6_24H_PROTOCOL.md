@@ -1,7 +1,7 @@
 # R6 24-Hour Endurance Protocol
 
 Protocol: `RAGNATELA_R6_24H_PROTOCOL_V1`. Frozen engineering candidate:
-`b746a1cefb8c7bf893dddfd9caf201f3a7bba850`. Protocol changes require a new protocol version and a
+`4e0208c920c448732143b681d1dd9e8100d9d282`. Protocol changes require a new protocol version and a
 new owner receipt; thresholds must not be changed after a run begins.
 
 ## Identity and authorization

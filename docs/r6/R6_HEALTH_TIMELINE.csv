@@ -1,2 +1,10 @@
-sampled_at,elapsed_seconds,status,alert_count,note
-,,R6_24H_NOT_EXECUTED,0,No authorized 24-hour samples
+phase,sampled_at,elapsed_seconds,status,alert_count,note
+SMOKE,2026-12-05T02:13:46.761748Z,0.031389,HEALTHY,0,Authentic bounded smoke
+SMOKE,2026-12-05T02:13:47.410538Z,2.031,HEALTHY,0,Authentic bounded smoke
+SMOKE,2026-12-05T02:13:49.419650Z,4.034398,HEALTHY,0,Authentic bounded smoke
+SMOKE,2026-12-05T02:13:51.413508Z,6.031,HEALTHY,0,Authentic bounded smoke
+SMOKE,2026-12-05T02:13:53.418316Z,8.033064,HEALTHY,0,Authentic bounded smoke
+SMOKE,2026-12-05T02:13:55.415296Z,10.031,HEALTHY,0,Authentic bounded smoke
+SMOKE,2026-12-05T02:13:57.417843Z,12.032591,HEALTHY,0,Authentic bounded smoke
+SMOKE,2026-12-05T02:13:59.408825Z,14.031,HEALTHY,0,Authentic bounded smoke
+24H,,,R6_24H_NOT_EXECUTED,0,No authorized 24-hour samples
