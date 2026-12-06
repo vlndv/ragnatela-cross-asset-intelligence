@@ -1,0 +1,31 @@
+{
+  "schema": "RAGNATELA_R6_OWNER_AUTHORIZATION_V2",
+  "decision": "PENDING_OWNER_DECISION",
+  "protocol_version": "RAGNATELA_R6_24H_PROTOCOL_V2",
+  "approved_run_id": "R6-2-24H-20261206-A",
+  "candidate_commit": "a7e6d76946d179de5964023fa183cf587fc66406",
+  "source_configuration": [
+    "OANDA_XAUUSD_COMPLETED_M5",
+    "OANDA_XAGUSD_COMPLETED_M5",
+    "FEDERAL_RESERVE_H10_BROAD_NOMINAL_USD_D1",
+    "FEDERAL_RESERVE_H15_US02Y_D1",
+    "FEDERAL_RESERVE_H15_US10Y_D1"
+  ],
+  "provider_ids": [
+    "OANDA_PRACTICE_CANDLES",
+    "FEDERAL_RESERVE_BOARD_H10",
+    "FEDERAL_RESERVE_BOARD_H15"
+  ],
+  "state_root_identity": "7681083c5bc859999dd1127bce45682558dc8a58c957c184571a26c1e113e1ab",
+  "private_evidence_root_identity": "04149655260407e226e59ad0848e4b45d83e06cb1012721df796b76ec6daccd4",
+  "maximum_duration_seconds": 86400,
+  "credential_source": "WINDOWS_CREDENTIAL_MANAGER",
+  "supervision_and_stop": "CHECKPOINTED_LOOPBACK_SUPERVISION_AND_STOP_FILE",
+  "permitted_recovery_behavior": "BOUNDED_RETRY_CIRCUIT_BREAKER_AND_THREE_TASK_RESTARTS",
+  "data_collection_scope": "READ_ONLY_FIVE_SOURCE_RESEARCH",
+  "ownership_safety": "SQLITE_GENERATION_FENCING_AND_BOUNDED_HEARTBEAT_V2",
+  "expenditure_ceiling_usd": "0",
+  "execution_environment": "WINDOWS",
+  "trading_execution_authorization": "NONE",
+  "approved_at": null
+}

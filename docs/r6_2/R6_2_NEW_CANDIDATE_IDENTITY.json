@@ -1,0 +1,19 @@
+{
+  "schema": "RAGNATELA_R6_2_CANDIDATE_IDENTITY_V1",
+  "candidate_commit": "a7e6d76946d179de5964023fa183cf587fc66406",
+  "git_tree": "e678c1367798c4e29115c1e529c611aee14c976c",
+  "code_fingerprint_sha256": "f0578ae62fba7fe27836a9bb3c2770e386eb8f39a5a53b43434e22c9ae78e948",
+  "protocol": "RAGNATELA_R6_24H_PROTOCOL_V2",
+  "protocol_fingerprint_sha256": "ee5ec3f49379d93d68ca365e2cd8f7707832d7a8958f51ee18f88b7f089d30fc",
+  "configuration_fingerprint_sha256": "0abf29f57eb51a1ad5d47c9d1699b2f55e6875f9b3c13013e777897df4388d4b",
+  "provider_registry_fingerprint_sha256": "c31a10ffb5657fec8a468eece8cb3810a0c5bbbd56a1be9461e0b28637dcd268",
+  "schema_version": 4,
+  "python_311": "3.11.16: 291 passed, 1 deliberately separated real-time test skipped",
+  "python_314": "3.14.9: 291 passed, 1 deliberately separated real-time test skipped",
+  "numerical_fingerprints": "74/74 on Python 3.11 and 74/74 on Python 3.14",
+  "real_time_boundary": "1 passed in 122.27s; measured interval 121.609151s",
+  "sqlite": "3.53.1",
+  "ruff": "0.17.6",
+  "uv": "0.5.9",
+  "frozen_at": "2026-12-06T10:45:18Z"
+}

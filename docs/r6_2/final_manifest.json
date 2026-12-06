@@ -1,0 +1,32 @@
+{
+  "schema": "RAGNATELA_R6_2_FINAL_MANIFEST_V1",
+  "classification": "R6_2_LEASE_SAFETY_ENGINEERING_PASS",
+  "candidate_commit": "a7e6d76946d179de5964023fa183cf587fc66406",
+  "candidate_tree": "e678c1367798c4e29115c1e529c611aee14c976c",
+  "protocol": "RAGNATELA_R6_24H_PROTOCOL_V2",
+  "protocol_sha256": "ee5ec3f49379d93d68ca365e2cd8f7707832d7a8958f51ee18f88b7f089d30fc",
+  "artifact_count_excluding_manifest": 31,
+  "artifact_set_sha256": "d9dac20ad4283ca2f9609d3af9f08fd40696933967dbf7c3c6cdbcd8cacaffa5",
+  "artifact_set_algorithm": "SHA256 of UTF-8 lines '<filename> <sha256>\\n', filename-sorted, excluding final_manifest.json",
+  "key_artifacts": {
+    "files_changed.txt": "758ca414f07fd8f766ffadf9c45c605ae69e535d3bc2304a2413eedfbdb8d69f",
+    "LIVE_OWNER_120_SECOND_TEST.md": "f589a708419c9399603cafacc30becc2601ab1594419fdfd77686fac55699cb1",
+    "R6_2_COMPREHENSIVE_REPORT.md": "2b96b6d554b609988c24f006096671136e9a43b022d1e720c84c1ecfd37f78b2",
+    "R6_2_EXECUTIVE_REPORT.md": "6539be78d419c6189ec543e0cfd5bbb7f0b9445e4b14fd17274aaffea92f95c0",
+    "R6_2_FINAL_ENGINEERING_VALIDATION.md": "794e366c710d5fb1c3d0f7fb0ce360365c77c4dae1acf969c9650997645a6989",
+    "R6_2_NEW_CANDIDATE_IDENTITY.json": "d837b4b997104486cd67f015f5627045945f1b0bbb9fe102254ab30a28c3f18b",
+    "R6_2_OWNER_AUTHORIZATION_DRAFT.json": "58243798f64b47b608d3e2df66d6add5ef4da3c3a98a31498deef88f2af1c7d2",
+    "R6_2_PUBLICATION_SECURITY_AUDIT.md": "b8c6f0ec62f8f145fa536c00b2977042cbc9549cd2c4f15007d1f844c55e0706",
+    "RAGNATELA_R6_24H_PROTOCOL_V2.md": "ee5ec3f49379d93d68ca365e2cd8f7707832d7a8958f51ee18f88b7f089d30fc"
+  },
+  "regression": {
+    "python_3_11": "291 passed, 1 separately executed real-time test skipped",
+    "python_3_14": "291 passed, 1 separately executed real-time test skipped",
+    "numerical_3_11": "74/74",
+    "numerical_3_14": "74/74",
+    "real_time_owner_boundary": "PASS, 121.609151 seconds"
+  },
+  "future_execution": "NEW_24H_RUN_NOT_AUTHORIZED",
+  "publication_commit": "the Git commit containing this manifest; verify against origin/research/r6-2-lease-ownership-safety",
+  "generated_at": "2026-12-06T10:45:18Z"
+}
