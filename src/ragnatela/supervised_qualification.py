@@ -94,8 +94,14 @@ def _write_csv(path: Path, rows: list[dict[str, Any]]) -> None:
 
 def _counts(store: ObservatoryStore) -> dict[str, int]:
     tables = (
-        "observations", "relationships", "graph_edges", "prospective_events",
-        "prospective_outcomes", "provider_requests", "collection_runs", "data_gaps",
+        "observations",
+        "relationships",
+        "graph_edges",
+        "prospective_events",
+        "prospective_outcomes",
+        "provider_requests",
+        "collection_runs",
+        "data_gaps",
     )
     return {
         table: int(store.connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
@@ -104,21 +110,22 @@ def _counts(store: ObservatoryStore) -> dict[str, int]:
 
 
 def _cursor_manifest(store: ObservatoryStore) -> list[dict[str, str]]:
-    return [{
-        "provider": str(row["provider"]),
-        "stream": str(row["stream"]),
-        "cursor_sha256": sha256(str(row["cursor"]).encode()).hexdigest(),
-        "updated_at": str(row["updated_at"]),
-    } for row in store.connection.execute(
-        "SELECT provider,stream,cursor,updated_at FROM provider_cursors ORDER BY provider,stream"
-    )]
+    return [
+        {
+            "provider": str(row["provider"]),
+            "stream": str(row["stream"]),
+            "cursor_sha256": sha256(str(row["cursor"]).encode()).hexdigest(),
+            "updated_at": str(row["updated_at"]),
+        }
+        for row in store.connection.execute(
+            "SELECT provider,stream,cursor,updated_at FROM provider_cursors ORDER BY provider,stream"
+        )
+    ]
 
 
 def _cursor_state(store: ObservatoryStore) -> dict[tuple[str, str], tuple[str, str]]:
     return {
-        (str(row["provider"]), str(row["stream"])): (
-            str(row["cursor"]), str(row["updated_at"])
-        )
+        (str(row["provider"]), str(row["stream"])): (str(row["cursor"]), str(row["updated_at"]))
         for row in store.connection.execute(
             "SELECT provider,stream,cursor,updated_at FROM provider_cursors ORDER BY provider,stream"
         )
@@ -173,7 +180,9 @@ def _summary(values: list[float]) -> dict[str, float | None]:
     }
 
 
-def _start_process(arguments: list[str], *, environment: dict[str, str], log: Path) -> subprocess.Popen[bytes]:
+def _start_process(
+    arguments: list[str], *, environment: dict[str, str], log: Path
+) -> subprocess.Popen[bytes]:
     creationflags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
     with log.open("ab") as handle:
         return subprocess.Popen(
@@ -203,7 +212,9 @@ def _start_collector(config: ObservatoryConfig, evidence_root: Path) -> subproce
     )
 
 
-def _start_api(config: ObservatoryConfig, evidence_root: Path, token: str, port: int) -> subprocess.Popen[bytes]:
+def _start_api(
+    config: ObservatoryConfig, evidence_root: Path, token: str, port: int
+) -> subprocess.Popen[bytes]:
     interpreter = str(getattr(sys, "_base_executable", sys.executable))
     environment = _child_environment()
     environment["RAGNATELA_API_TOKEN"] = token
@@ -211,8 +222,16 @@ def _start_api(config: ObservatoryConfig, evidence_root: Path, token: str, port:
     environment["RAGNATELA_PORT"] = str(port)
     return _start_process(
         [
-            interpreter, "-m", "ragnatela", "serve", "--host", "127.0.0.1",
-            "--port", str(port), "--database", str(config.database_path),
+            interpreter,
+            "-m",
+            "ragnatela",
+            "serve",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+            "--database",
+            str(config.database_path),
         ],
         environment=environment,
         log=evidence_root / "api-private.log",
@@ -228,8 +247,11 @@ def _wait_running(config: ObservatoryConfig, process: subprocess.Popen[bytes], t
             with ObservatoryStore.open_read_only(config.database_path) as store:
                 status = store.service_status()
             lease = json.loads(config.lease_path.read_text(encoding="utf-8"))
-            if status.get("state") == "RUNNING" and int(status.get("process_id", -1)) == process.pid \
-                    and int(lease.get("pid", -1)) == process.pid:
+            if (
+                status.get("state") == "RUNNING"
+                and int(status.get("process_id", -1)) == process.pid
+                and int(lease.get("pid", -1)) == process.pid
+            ):
                 return
         time.sleep(0.25)
     raise TimeoutError("collector did not reach verified RUNNING state")
@@ -266,8 +288,14 @@ def _api_probe(port: int, token: str) -> list[dict[str, Any]]:
     post_status, post_latency = _api_request(port, token, "/v1/intelligence/latest", method="POST")
     if post_status != 405:
         raise RuntimeError("read-only API accepted a non-GET request")
-    rows.append({"path": "/v1/intelligence/latest", "method": "POST", "status": post_status,
-                 "latency_ms": post_latency})
+    rows.append(
+        {
+            "path": "/v1/intelligence/latest",
+            "method": "POST",
+            "status": post_status,
+            "latency_ms": post_latency,
+        }
+    )
     return rows
 
 
@@ -290,7 +318,10 @@ def _network_recovery(config: ObservatoryConfig) -> dict[str, Any]:
     while True:
         with ObservatoryStore.open_read_only(config.database_path) as store:
             previous = store.latest_successful_run(oanda.provider_id)
-        if previous is None or (datetime.now(UTC) - previous).total_seconds() >= oanda.minimum_interval_seconds:
+        if (
+            previous is None
+            or (datetime.now(UTC) - previous).total_seconds() >= oanda.minimum_interval_seconds
+        ):
             break
         if time.monotonic() >= due_deadline:
             raise TimeoutError("OANDA fault injection could not reach an eligible collection interval")
@@ -312,10 +343,12 @@ def _network_recovery(config: ObservatoryConfig) -> dict[str, Any]:
             store, now=datetime.now(UTC), database_path=config.database_path
         )
         persist_alerts(store, alerts_after)
-        open_gaps = int(store.connection.execute(
-            "SELECT COUNT(*) FROM data_gaps WHERE provider=? AND ended_at IS NULL",
-            (oanda.provider_id,),
-        ).fetchone()[0])
+        open_gaps = int(
+            store.connection.execute(
+                "SELECT COUNT(*) FROM data_gaps WHERE provider=? AND ended_at IS NULL",
+                (oanda.provider_id,),
+            ).fetchone()[0]
+        )
         integrity = store.integrity_check()
     failed_status = failure["providers"][oanda.provider_id]["status"]
     recovered_status = recovery["providers"][oanda.provider_id]["status"]
@@ -327,13 +360,16 @@ def _network_recovery(config: ObservatoryConfig) -> dict[str, Any]:
         "open_gaps_after_recovery": open_gaps,
         "integrity": integrity,
         "duration_seconds": round(time.monotonic() - started, 6),
-        "pass": failed_status == "FAILED" and recovered_status == "SUCCESS"
-                and open_gaps == 0 and integrity == "ok",
+        "pass": failed_status == "FAILED"
+        and recovered_status == "SUCCESS"
+        and open_gaps == 0
+        and integrity == "ok",
     }
 
 
-def _crash_recovery(config: ObservatoryConfig, process: subprocess.Popen[bytes],
-                    evidence_root: Path) -> tuple[subprocess.Popen[bytes], dict[str, Any]]:
+def _crash_recovery(
+    config: ObservatoryConfig, process: subprocess.Popen[bytes], evidence_root: Path
+) -> tuple[subprocess.Popen[bytes], dict[str, Any]]:
     started = time.monotonic()
     if not config.lease_path.is_file():
         raise RuntimeError("verified crash target has no active lease")
@@ -371,9 +407,7 @@ def _crash_recovery(config: ObservatoryConfig, process: subprocess.Popen[bytes],
         after_cursor_state = _cursor_state(store)
         after_integrity = store.integrity_check()
     stale_archived = bool(list(config.state_root.glob("collector.lease.json.stale.*")))
-    counts_non_decreasing = all(
-        after_counts[name] >= count for name, count in before_counts.items()
-    )
+    counts_non_decreasing = all(after_counts[name] >= count for name, count in before_counts.items())
     cursor_continuity = _cursor_continuity(before_cursor_state, after_cursor_state)
     return recovered, {
         "evidence_type": "FORCED_TERMINATION_OF_VERIFIED_R5_1_COLLECTOR",
@@ -393,8 +427,11 @@ def _crash_recovery(config: ObservatoryConfig, process: subprocess.Popen[bytes],
         "stale_checked_at": iso(stale_checked_at),
         "stale_health_status": stale_health,
         "duration_seconds": round(time.monotonic() - started, 6),
-        "pass": active_rejected and stale_archived and counts_non_decreasing
-                and cursor_continuity and before_integrity == after_integrity == "ok",
+        "pass": active_rejected
+        and stale_archived
+        and counts_non_decreasing
+        and cursor_continuity
+        and before_integrity == after_integrity == "ok",
     }
 
 
@@ -403,21 +440,23 @@ def _backup_restore(config: ObservatoryConfig, evidence_root: Path, label: str) 
     restore = evidence_root / f"{label}-restore" / "ragnatela.sqlite3"
     if backup.exists() or restore.exists():
         raise FileExistsError("backup validation destinations must be unused")
-    with ObservatoryStore(config.database_path) as store:
+    with ObservatoryStore.open_read_only(config.database_path) as store:
         store.backup(backup)
     ObservatoryStore.restore(backup=backup, destination=restore)
     checkpoint = datetime.now(UTC)
     comparisons = []
     for path in (backup, restore):
         with ObservatoryStore.open_read_only(path) as store:
-            comparisons.append({
-                "integrity": store.integrity_check(),
-                "counts": _counts(store),
-                "cursors": _cursor_manifest(store),
-                "snapshot": build_intelligence_snapshot(
-                    store, valid_as_of=checkpoint, known_at=checkpoint, generated_at=checkpoint
-                )["deterministic_fingerprint"],
-            })
+            comparisons.append(
+                {
+                    "integrity": store.integrity_check(),
+                    "counts": _counts(store),
+                    "cursors": _cursor_manifest(store),
+                    "snapshot": build_intelligence_snapshot(
+                        store, valid_as_of=checkpoint, known_at=checkpoint, generated_at=checkpoint
+                    )["deterministic_fingerprint"],
+                }
+            )
     return {
         "label": label,
         "backup_sha256": sha256(backup.read_bytes()).hexdigest(),
@@ -447,9 +486,14 @@ def qualification_pass(summary: dict[str, Any]) -> bool:
     )
 
 
-def run_supervised_qualification(*, run_id: str, config: ObservatoryConfig,
-                                 evidence_root: Path, schedule: SupervisedSchedule,
-                                 api_port: int) -> dict[str, Any]:
+def run_supervised_qualification(
+    *,
+    run_id: str,
+    config: ObservatoryConfig,
+    evidence_root: Path,
+    schedule: SupervisedSchedule,
+    api_port: int,
+) -> dict[str, Any]:
     schedule.validate()
     if evidence_root.exists() and any(evidence_root.iterdir()):
         raise FileExistsError("private evidence root must be empty")
@@ -495,18 +539,21 @@ def run_supervised_qualification(*, run_id: str, config: ObservatoryConfig,
     owner_stop = evidence_root / "OWNER_STOP"
 
     def checkpoint(status: str) -> None:
-        _atomic_json(evidence_root / "R5_1_SUPERVISOR_LEDGER.json", {
-            "schema": "RAGNATELA_R5_1_SUPERVISED_LEDGER_V1",
-            "run_id": run_id,
-            "config_fingerprint": fingerprint,
-            "planned_duration_seconds": schedule.duration_seconds,
-            "started_at": iso(started_utc),
-            "status": status,
-            "timeline": timeline,
-            "network_recovery": network_result,
-            "process_recovery": crash_result,
-            "backup_restore": backup_result,
-        })
+        _atomic_json(
+            evidence_root / "R5_1_SUPERVISOR_LEDGER.json",
+            {
+                "schema": "RAGNATELA_R5_1_SUPERVISED_LEDGER_V1",
+                "run_id": run_id,
+                "config_fingerprint": fingerprint,
+                "planned_duration_seconds": schedule.duration_seconds,
+                "started_at": iso(started_utc),
+                "status": status,
+                "timeline": timeline,
+                "network_recovery": network_result,
+                "process_recovery": crash_result,
+                "backup_restore": backup_result,
+            },
+        )
         _write_csv(evidence_root / "R5_1_RESOURCE_PROFILE.csv", resources)
         _write_csv(evidence_root / "R5_1_HEALTH_TIMELINE.csv", health_rows)
         _write_csv(evidence_root / "R5_1_API_PROFILE.csv", api_rows)
@@ -556,13 +603,15 @@ def run_supervised_qualification(*, run_id: str, config: ObservatoryConfig,
                 if not crash_result["pass"]:
                     raise RuntimeError("scheduled process recovery did not pass")
                 crash_done = True
-                health_rows.append({
-                    "sampled_at": crash_result["stale_checked_at"],
-                    "elapsed_seconds": round(elapsed, 6),
-                    "status": crash_result["stale_health_status"],
-                    "heartbeat_state": "CRASHED_STALE_LEASE",
-                    "sqlite_integrity": crash_result["integrity_after"],
-                })
+                health_rows.append(
+                    {
+                        "sampled_at": crash_result["stale_checked_at"],
+                        "elapsed_seconds": round(elapsed, 6),
+                        "status": crash_result["stale_health_status"],
+                        "heartbeat_state": "CRASHED_STALE_LEASE",
+                        "sqlite_integrity": crash_result["integrity_after"],
+                    }
+                )
                 timeline.append({"state": "PROCESS_RECOVERED", "at": iso(datetime.now(UTC))})
             elapsed = max(0.0, time.monotonic() - started_monotonic)
             if not backup_done and elapsed >= schedule.backup_at:
@@ -576,39 +625,49 @@ def run_supervised_qualification(*, run_id: str, config: ObservatoryConfig,
                 with ObservatoryStore.open_read_only(config.database_path) as store:
                     status = store.service_status()
                     health = classify_operational_health(
-                        store, now=sampled,
+                        store,
+                        now=sampled,
                         heartbeat_stale_seconds=max(120, int(schedule.poll_seconds * 2)),
                     )
                     integrity = store.integrity_check()
                 metrics = status.get("metrics", {})
-                resources.append({
-                    "sampled_at": iso(sampled), "elapsed_seconds": round(elapsed, 6),
-                    "collector_process_id": status.get("process_id"),
-                    "process_memory_bytes": metrics.get("process_memory_bytes"),
-                    "process_cpu_seconds": metrics.get("process_cpu_seconds"),
-                    "process_lifetime_seconds": metrics.get("process_lifetime_seconds"),
-                    "database_bytes": metrics.get("database_bytes"),
-                    "wal_bytes": metrics.get("wal_bytes"),
-                    "disk_free_bytes": metrics.get("disk_free_bytes"),
-                    "queue_backlog": metrics.get("queue_backlog"),
-                })
-                health_rows.append({
-                    "sampled_at": iso(sampled), "elapsed_seconds": round(elapsed, 6),
-                    "status": health["status"], "heartbeat_state": status.get("state"),
-                    "sqlite_integrity": integrity,
-                })
+                resources.append(
+                    {
+                        "sampled_at": iso(sampled),
+                        "elapsed_seconds": round(elapsed, 6),
+                        "collector_process_id": status.get("process_id"),
+                        "process_memory_bytes": metrics.get("process_memory_bytes"),
+                        "process_cpu_seconds": metrics.get("process_cpu_seconds"),
+                        "process_lifetime_seconds": metrics.get("process_lifetime_seconds"),
+                        "database_bytes": metrics.get("database_bytes"),
+                        "wal_bytes": metrics.get("wal_bytes"),
+                        "disk_free_bytes": metrics.get("disk_free_bytes"),
+                        "queue_backlog": metrics.get("queue_backlog"),
+                    }
+                )
+                health_rows.append(
+                    {
+                        "sampled_at": iso(sampled),
+                        "elapsed_seconds": round(elapsed, 6),
+                        "status": health["status"],
+                        "heartbeat_state": status.get("state"),
+                        "sqlite_integrity": integrity,
+                    }
+                )
                 next_sample += schedule.sample_seconds
             if elapsed >= next_reader:
                 sampled = iso(datetime.now(UTC))
                 for row in _api_probe(api_port, api_token):
                     api_rows.append({"sampled_at": sampled, **row})
                 dashboard = _dashboard_probe(config.database_path)
-                dashboard_rows.append({
-                    "sampled_at": sampled,
-                    "screen_count": len(dashboard["screens"]),
-                    "xauusd_present": dashboard["xauusd_present"],
-                    "xagusd_present": dashboard["xagusd_present"],
-                })
+                dashboard_rows.append(
+                    {
+                        "sampled_at": sampled,
+                        "screen_count": len(dashboard["screens"]),
+                        "xauusd_present": dashboard["xauusd_present"],
+                        "xagusd_present": dashboard["xagusd_present"],
+                    }
+                )
                 next_reader += schedule.checkpoint_seconds
             if elapsed >= next_checkpoint:
                 checkpoint("RUNNING")
@@ -626,62 +685,89 @@ def run_supervised_qualification(*, run_id: str, config: ObservatoryConfig,
         with ObservatoryStore.open_read_only(config.database_path) as store:
             final_counts = _counts(store)
             final_integrity = store.integrity_check()
-            deliberate_failures = int(store.connection.execute(
-                "SELECT COUNT(*) FROM collection_runs WHERE started_at>=? AND status='FAILED' "
-                "AND details_json LIKE '%TIMEOUTERROR%'", (iso(started_utc),)
-            ).fetchone()[0])
-            all_failures = int(store.connection.execute(
-                "SELECT COALESCE(SUM(failure_count),0) FROM collection_runs WHERE started_at>=?",
-                (iso(started_utc),),
-            ).fetchone()[0])
-            duplicates = int(store.connection.execute(
-                "SELECT COALESCE(SUM(duplicate_count),0) FROM collection_runs WHERE started_at>=?",
-                (iso(started_utc),),
-            ).fetchone()[0])
-            expenditure = sum(float(row[0]) for row in store.connection.execute(
-                "SELECT estimated_expenditure_usd FROM provider_requests WHERE started_at>=?",
-                (iso(started_utc),),
-            ))
-            request_summary = [dict(row) for row in store.connection.execute(
-                """SELECT provider,COUNT(*) AS requests,
+            deliberate_failures = int(
+                store.connection.execute(
+                    "SELECT COUNT(*) FROM collection_runs WHERE started_at>=? AND status='FAILED' "
+                    "AND details_json LIKE '%TIMEOUTERROR%'",
+                    (iso(started_utc),),
+                ).fetchone()[0]
+            )
+            all_failures = int(
+                store.connection.execute(
+                    "SELECT COALESCE(SUM(failure_count),0) FROM collection_runs WHERE started_at>=?",
+                    (iso(started_utc),),
+                ).fetchone()[0]
+            )
+            duplicates = int(
+                store.connection.execute(
+                    "SELECT COALESCE(SUM(duplicate_count),0) FROM collection_runs WHERE started_at>=?",
+                    (iso(started_utc),),
+                ).fetchone()[0]
+            )
+            expenditure = sum(
+                float(row[0])
+                for row in store.connection.execute(
+                    "SELECT estimated_expenditure_usd FROM provider_requests WHERE started_at>=?",
+                    (iso(started_utc),),
+                )
+            )
+            request_summary = [
+                dict(row)
+                for row in store.connection.execute(
+                    """SELECT provider,COUNT(*) AS requests,
                 SUM(CASE WHEN outcome='SUCCESS' THEN 1 ELSE 0 END) AS successful,
                 COALESCE(SUM(record_count),0) AS authentic_records,
                 COALESCE(SUM(bytes_received),0) AS bytes_received
                 FROM provider_requests WHERE started_at>=? GROUP BY provider ORDER BY provider""",
-                (iso(started_utc),),
-            )]
-            cycle_count = int(store.connection.execute(
-                "SELECT COUNT(*) FROM collection_runs WHERE started_at>=?", (iso(started_utc),)
-            ).fetchone()[0])
+                    (iso(started_utc),),
+                )
+            ]
+            cycle_count = int(
+                store.connection.execute(
+                    "SELECT COUNT(*) FROM collection_runs WHERE started_at>=?", (iso(started_utc),)
+                ).fetchone()[0]
+            )
             persisted_by_instrument = {
                 str(row["instrument"]): int(row["records"])
                 for row in store.connection.execute(
                     """SELECT instrument,COUNT(*) AS records FROM observations
-                    WHERE receipt_timestamp>=? GROUP BY instrument""", (iso(started_utc),)
+                    WHERE receipt_timestamp>=? GROUP BY instrument""",
+                    (iso(started_utc),),
                 )
             }
-            gap_count = int(store.connection.execute(
-                "SELECT COUNT(*) FROM data_gaps WHERE recorded_at>=?", (iso(started_utc),)
-            ).fetchone()[0])
-            source_rows = [dict(row) for row in store.connection.execute(
-                """SELECT source,instrument,timeframe,COUNT(*) AS accepted_records,
+            gap_count = int(
+                store.connection.execute(
+                    "SELECT COUNT(*) FROM data_gaps WHERE recorded_at>=?", (iso(started_utc),)
+                ).fetchone()[0]
+            )
+            source_rows = [
+                dict(row)
+                for row in store.connection.execute(
+                    """SELECT source,instrument,timeframe,COUNT(*) AS accepted_records,
                 MIN(source_timestamp) AS first_source_timestamp,
                 MAX(source_timestamp) AS last_source_timestamp
                 FROM observations WHERE receipt_timestamp>=?
                 GROUP BY source,instrument,timeframe ORDER BY source,instrument,timeframe""",
-                (iso(started_utc),),
-            )]
+                    (iso(started_utc),),
+                )
+            ]
         _write_csv(evidence_root / "R5_1_SOURCE_COVERAGE.csv", source_rows)
         api_latencies = [float(row["latency_ms"]) for row in api_rows]
-        memory = [float(row["process_memory_bytes"]) for row in resources
-                  if row.get("process_memory_bytes") is not None]
-        cpu = [float(row["process_cpu_seconds"]) for row in resources
-               if row.get("process_cpu_seconds") is not None]
-        database = [float(row["database_bytes"]) for row in resources
-                    if row.get("database_bytes") is not None]
+        memory = [
+            float(row["process_memory_bytes"])
+            for row in resources
+            if row.get("process_memory_bytes") is not None
+        ]
+        cpu = [
+            float(row["process_cpu_seconds"])
+            for row in resources
+            if row.get("process_cpu_seconds") is not None
+        ]
+        database = [
+            float(row["database_bytes"]) for row in resources if row.get("database_bytes") is not None
+        ]
         wal = [float(row["wal_bytes"]) for row in resources if row.get("wal_bytes") is not None]
-        queue = [float(row["queue_backlog"]) for row in resources
-                 if row.get("queue_backlog") is not None]
+        queue = [float(row["queue_backlog"]) for row in resources if row.get("queue_backlog") is not None]
         summary = {
             "run_id": run_id,
             "config_fingerprint": fingerprint,
@@ -696,9 +782,7 @@ def run_supervised_qualification(*, run_id: str, config: ObservatoryConfig,
             "collection_cycles": cycle_count,
             "provider_request_summary": request_summary,
             "provider_requests": sum(int(row["requests"]) for row in request_summary),
-            "authentic_observations_received": sum(
-                int(row["authentic_records"]) for row in request_summary
-            ),
+            "authentic_observations_received": sum(int(row["authentic_records"]) for row in request_summary),
             "new_observations_persisted": final_counts["observations"] - initial_counts["observations"],
             "persisted_by_instrument": persisted_by_instrument,
             "duplicate_records_rejected": duplicates,
@@ -708,21 +792,28 @@ def run_supervised_qualification(*, run_id: str, config: ObservatoryConfig,
             "estimated_expenditure_usd": format(expenditure, ".0f") if expenditure == 0 else str(expenditure),
             "source_request_coverage_pass": {
                 row["provider"] for row in request_summary if int(row["successful"] or 0) > 0
-            } == set(EXPECTED_PROVIDERS),
+            }
+            == set(EXPECTED_PROVIDERS),
             "metal_observation_coverage_pass": all(
                 persisted_by_instrument.get(instrument, 0) > 0 for instrument in ("XAUUSD", "XAGUSD")
             ),
-            "collector_uptime_seconds": round(max(
-                0.0,
-                actual_elapsed
-                - float(network_result.get("duration_seconds", 0))
-                - float(crash_result.get("duration_seconds", 0)),
-            ), 6),
+            "collector_uptime_seconds": round(
+                max(
+                    0.0,
+                    actual_elapsed
+                    - float(network_result.get("duration_seconds", 0))
+                    - float(crash_result.get("duration_seconds", 0)),
+                ),
+                6,
+            ),
             "sqlite_integrity": final_integrity,
             "network_recovery": network_result,
             "process_recovery": crash_result,
-            "backup_restore": {"scheduled": backup_result, "final": final_backup,
-                               "pass": backup_result.get("pass") and final_backup.get("pass")},
+            "backup_restore": {
+                "scheduled": backup_result,
+                "final": final_backup,
+                "pass": backup_result.get("pass") and final_backup.get("pass"),
+            },
             "api_requests": len(api_rows),
             "api_failures": sum(1 for row in api_rows if int(row["status"]) not in {200, 405}),
             "api_latency_ms": _summary(api_latencies),
@@ -737,7 +828,8 @@ def run_supervised_qualification(*, run_id: str, config: ObservatoryConfig,
             },
         }
         summary["classification"] = (
-            "FOUR_HOUR_SUPERVISED_ENDURANCE_PASS" if qualification_pass(summary)
+            "FOUR_HOUR_SUPERVISED_ENDURANCE_PASS"
+            if qualification_pass(summary)
             else "FOUR_HOUR_SUPERVISED_ENDURANCE_PARTIAL"
         )
         _atomic_json(evidence_root / "R5_1_FINAL_SUMMARY.json", summary)
@@ -761,6 +853,8 @@ def run_supervised_qualification(*, run_id: str, config: ObservatoryConfig,
 
 
 __all__ = [
-    "EXPECTED_PROVIDERS", "SupervisedSchedule", "qualification_pass",
+    "EXPECTED_PROVIDERS",
+    "SupervisedSchedule",
+    "qualification_pass",
     "run_supervised_qualification",
 ]

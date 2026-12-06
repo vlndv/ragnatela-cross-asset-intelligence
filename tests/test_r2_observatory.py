@@ -1,46 +1,65 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timedelta, timezone
-from decimal import Decimal
-from pathlib import Path
+import sqlite3
 import threading
 import time
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
 from ragnatela.columnar import (
-    OptionalStorageDependencyUnavailable, duckdb_select, export_parquet_partition,
+    OptionalStorageDependencyUnavailable,
+    duckdb_select,
+    export_parquet_partition,
 )
 from ragnatela.historical_playback import replay_interval
 from ragnatela.observatory_analytics import calculate_pair_relationships, persist_pair_relationships
 from ragnatela.observatory_config import ObservatoryConfig, default_state_root
 from ragnatela.observatory_contracts import (
-    DataQuality, MarketStatus, ObservationRecord, RelationshipKind,
+    DataQuality,
+    MarketStatus,
+    ObservationRecord,
+    RelationshipKind,
     RelationshipRecord,
 )
 from ragnatela.observatory_providers import ProviderBatch, StaticFixtureProvider
 from ragnatela.observatory_service import (
-    ActiveLeaseError, CircuitBreaker, CollectorService, ProcessLease,
-    request_graceful_stop, resource_metrics,
+    ActiveLeaseError,
+    CircuitBreaker,
+    CollectorService,
+    ProcessLease,
+    request_graceful_stop,
+    resource_metrics,
 )
-from ragnatela.observatory_storage import ObservatoryStore
+from ragnatela.observatory_storage import SCHEMA_VERSION, ObservatoryStore
 from ragnatela.prospective import mature_outcomes, register_event
 from ragnatela.research_memory import answer_question, parse_question
-from ragnatela.temporal_graph import TemporalGraph
 from ragnatela.service_spec import linux_systemd_unit, windows_task_xml
+from ragnatela.temporal_graph import TemporalGraph
 from ragnatela.terminal_dashboard import (
-    DashboardController, DashboardReader, DashboardScreen, SCREENS,
-    create_textual_app, render_graph,
+    SCREENS,
+    DashboardController,
+    DashboardReader,
+    DashboardScreen,
+    create_textual_app,
+    render_graph,
 )
 
-
-UTC = timezone.utc
 T0 = datetime(2026, 1, 1, 10, tzinfo=UTC)
 
 
-def observation(instrument: str, source_time: datetime, value: str, *, source: str = "TEST_SOURCE",
-                receipt: datetime | None = None, run: str = "RUN_1") -> ObservationRecord:
+def observation(
+    instrument: str,
+    source_time: datetime,
+    value: str,
+    *,
+    source: str = "TEST_SOURCE",
+    receipt: datetime | None = None,
+    run: str = "RUN_1",
+) -> ObservationRecord:
     received = receipt or source_time
     return ObservationRecord(
         instrument=instrument,
@@ -82,10 +101,16 @@ def test_observation_contract_is_deterministic_and_rejects_future_receipt() -> N
     assert first.record_id == second.record_id
     with pytest.raises(ValueError, match="first-available"):
         ObservationRecord(
-            instrument="XAUUSD", source="TEST", source_symbol="XAU_USD",
-            source_timestamp=T0, receipt_timestamp=T0,
-            first_available_timestamp=T0 + timedelta(seconds=1), timeframe="M1",
-            price_basis="CLOSE", value=Decimal("1"), unit="USD",
+            instrument="XAUUSD",
+            source="TEST",
+            source_symbol="XAU_USD",
+            source_timestamp=T0,
+            receipt_timestamp=T0,
+            first_available_timestamp=T0 + timedelta(seconds=1),
+            timeframe="M1",
+            price_basis="CLOSE",
+            value=Decimal(1),
+            unit="USD",
         )
 
 
@@ -106,9 +131,8 @@ def test_read_only_store_refuses_writes(tmp_path: Path) -> None:
     path = tmp_path / "state.sqlite3"
     with ObservatoryStore(path):
         pass
-    with ObservatoryStore.open_read_only(path) as store:
-        with pytest.raises(PermissionError):
-            store.insert_observation(observation("XAUUSD", T0, "1"))
+    with ObservatoryStore.open_read_only(path) as store, pytest.raises(PermissionError):
+        store.insert_observation(observation("XAUUSD", T0, "1"))
 
 
 def test_pre_release_schema_zero_migrates_deterministically(tmp_path: Path) -> None:
@@ -123,13 +147,15 @@ def test_pre_release_schema_zero_migrates_deterministically(tmp_path: Path) -> N
     with ObservatoryStore(path) as store:
         assert store.connection.execute(
             "SELECT value FROM schema_meta WHERE key='schema_version'"
-        ).fetchone()[0] == "3"
+        ).fetchone()[0] == str(SCHEMA_VERSION)
 
 
 def test_process_lease_is_exclusive_and_stale_recovery_is_explicit(tmp_path: Path) -> None:
     now = [T0]
+
     def clock() -> datetime:
         return now[0]
+
     first = ProcessLease(tmp_path / "lease.json", stale_seconds=10, clock=clock)
     first.acquire()
     with pytest.raises(ActiveLeaseError):
@@ -154,7 +180,9 @@ def test_circuit_breaker_opens_and_resets() -> None:
 def test_service_persists_records_and_duplicate_collection_is_safe(tmp_path: Path) -> None:
     config = ObservatoryConfig(state_root=tmp_path, reconnect_attempts=0)
     provider = StaticFixtureProvider("TEST_SOURCE", (observation("XAUUSD", T0, "2000"),))
-    service = CollectorService(config, (provider,), clock=lambda: T0 + timedelta(hours=1), sleeper=lambda _: None)
+    service = CollectorService(
+        config, (provider,), clock=lambda: T0 + timedelta(hours=1), sleeper=lambda _: None
+    )
     with ObservatoryStore(config.database_path) as store:
         first = service.run_once(store, as_of=T0 + timedelta(hours=1))
         second = service.run_once(store, as_of=T0 + timedelta(hours=1))
@@ -166,15 +194,27 @@ def test_service_persists_records_and_duplicate_collection_is_safe(tmp_path: Pat
 
 def test_continuous_service_honors_stop_request_while_between_polls(tmp_path: Path) -> None:
     config = ObservatoryConfig(
-        state_root=tmp_path, poll_seconds=30, heartbeat_seconds=1, lease_stale_seconds=10,
+        state_root=tmp_path,
+        poll_seconds=30,
+        heartbeat_seconds=1,
+        lease_stale_seconds=10,
     )
     service = CollectorService(config, ())
     worker = threading.Thread(target=service.run_forever, daemon=True)
     worker.start()
     deadline = time.monotonic() + 5
-    while not config.database_path.exists() and time.monotonic() < deadline:
+    ready = False
+    while time.monotonic() < deadline:
+        if config.database_path.exists():
+            try:
+                with ObservatoryStore.open_read_only(config.database_path) as store:
+                    ready = store.service_status()["state"] in {"STARTING", "RUNNING"}
+            except sqlite3.OperationalError:
+                ready = False
+        if ready:
+            break
         time.sleep(0.02)
-    assert config.database_path.exists()
+    assert ready
     request_graceful_stop(config)
     worker.join(timeout=3)
     assert not worker.is_alive()
@@ -197,14 +237,19 @@ class ClosedProvider:
 
     def collect(self, **_: object) -> ProviderBatch:
         return ProviderBatch(
-            provider_id=self.provider_id, observations=(), next_cursor=None,
-            source_status="CLOSED", gap_reason="MARKET_CLOSED",
+            provider_id=self.provider_id,
+            observations=(),
+            next_cursor=None,
+            source_status="CLOSED",
+            gap_reason="MARKET_CLOSED",
         )
 
 
 def test_source_failure_records_gap_and_opens_circuit(tmp_path: Path) -> None:
     config = ObservatoryConfig(
-        state_root=tmp_path, reconnect_attempts=1, reconnect_base_seconds=0.001,
+        state_root=tmp_path,
+        reconnect_attempts=1,
+        reconnect_base_seconds=0.001,
         circuit_failure_threshold=1,
     )
     service = CollectorService(config, (FailingProvider(),), clock=lambda: T0, sleeper=lambda _: None)
@@ -244,8 +289,12 @@ def test_relationship_history_and_graph_are_append_only(tmp_path: Path) -> None:
     with ObservatoryStore(tmp_path / "state.sqlite3") as store:
         seed_pair(store)
         records = persist_pair_relationships(
-            store, left_instrument="XAUUSD", right_instrument="USD_INDEX_PROXY_FED_BROAD",
-            start=T0, as_of=T0 + timedelta(hours=3), window="3H",
+            store,
+            left_instrument="XAUUSD",
+            right_instrument="USD_INDEX_PROXY_FED_BROAD",
+            start=T0,
+            as_of=T0 + timedelta(hours=3),
+            window="3H",
         )
         graph = TemporalGraph(store)
         edges = [graph.record(record) for record in records]
@@ -254,11 +303,17 @@ def test_relationship_history_and_graph_are_append_only(tmp_path: Path) -> None:
         first_snapshot = graph.snapshot(valid_at=T0 + timedelta(hours=3))
         assert first_snapshot["edges"]
         later = RelationshipRecord(
-            kind=RelationshipKind.CORRELATION, left_instrument="XAUUSD",
-            right_instrument="USD_INDEX_PROXY_FED_BROAD", as_of=T0 + timedelta(hours=4),
-            available_at=T0 + timedelta(hours=4), window="3H", sample_count=3,
-            algorithm_version="TEST_V2", value=Decimal("-0.2"),
-            classification="OBSERVED_NEGATIVE", source_observation_ids=(),
+            kind=RelationshipKind.CORRELATION,
+            left_instrument="XAUUSD",
+            right_instrument="USD_INDEX_PROXY_FED_BROAD",
+            as_of=T0 + timedelta(hours=4),
+            available_at=T0 + timedelta(hours=4),
+            window="3H",
+            sample_count=3,
+            algorithm_version="TEST_V2",
+            value=Decimal("-0.2"),
+            classification="OBSERVED_NEGATIVE",
+            source_observation_ids=(),
             quality=DataQuality.QUALIFIED,
         )
         store.append_relationship(later)
@@ -274,8 +329,12 @@ def test_pair_analytics_require_compatible_intervals() -> None:
         for row in rows:
             row["record_id"] = "a" * 64
     records = calculate_pair_relationships(
-        left_rows=left, right_rows=right, left_instrument="XAUUSD", right_instrument="US10Y",
-        as_of=T0 + timedelta(hours=3), window="3H",
+        left_rows=left,
+        right_rows=right,
+        left_instrument="XAUUSD",
+        right_instrument="US10Y",
+        as_of=T0 + timedelta(hours=3),
+        window="3H",
     )
     correlation = next(row for row in records if row.kind is RelationshipKind.CORRELATION)
     assert correlation.sample_count == 3
@@ -285,26 +344,54 @@ def test_pair_analytics_require_compatible_intervals() -> None:
 def test_prospective_outcomes_do_not_mature_early(tmp_path: Path) -> None:
     with ObservatoryStore(tmp_path / "state.sqlite3") as store:
         event_id = register_event(
-            store, event_type="DIVERGENCE", observed_at=T0, available_at=T0,
-            registered_at=T0, input_snapshot={"gold": "UP", "dxy": "UP"},
-            eligibility_version="PREDECLARED_V1", horizons_seconds=(3600,),
+            store,
+            event_type="DIVERGENCE",
+            observed_at=T0,
+            available_at=T0,
+            registered_at=T0,
+            input_snapshot={"gold": "UP", "dxy": "UP"},
+            eligibility_version="PREDECLARED_V1",
+            horizons_seconds=(3600,),
         )
-        assert mature_outcomes(store, as_of=T0 + timedelta(minutes=59), resolver=lambda *_: (Decimal("1"), DataQuality.QUALIFIED, {})) == []
+        assert (
+            mature_outcomes(
+                store,
+                as_of=T0 + timedelta(minutes=59),
+                resolver=lambda *_: (Decimal(1), DataQuality.QUALIFIED, {}),
+            )
+            == []
+        )
         matured = mature_outcomes(
-            store, as_of=T0 + timedelta(hours=1),
+            store,
+            as_of=T0 + timedelta(hours=1),
             resolver=lambda *_: (Decimal("0.01"), DataQuality.QUALIFIED, {"source": "TEST"}),
         )
-        assert matured == [{"event_id": event_id, "horizon_seconds": 3600, "status": "MATURED", "value": "0.01", "quality": "QUALIFIED"}]
+        assert matured == [
+            {
+                "event_id": event_id,
+                "horizon_seconds": 3600,
+                "status": "MATURED",
+                "value": "0.01",
+                "quality": "QUALIFIED",
+            }
+        ]
 
 
 def test_missing_forward_outcome_is_recorded(tmp_path: Path) -> None:
     with ObservatoryStore(tmp_path / "state.sqlite3") as store:
         register_event(
-            store, event_type="DIVERGENCE", observed_at=T0, available_at=T0,
-            registered_at=T0, input_snapshot={}, eligibility_version="V1", horizons_seconds=(60,),
+            store,
+            event_type="DIVERGENCE",
+            observed_at=T0,
+            available_at=T0,
+            registered_at=T0,
+            input_snapshot={},
+            eligibility_version="V1",
+            horizons_seconds=(60,),
         )
         result = mature_outcomes(
-            store, as_of=T0 + timedelta(minutes=1),
+            store,
+            as_of=T0 + timedelta(minutes=1),
             resolver=lambda *_: (None, DataQuality.MISSING, {"reason": "NO_OBSERVATION"}),
         )
         assert result[0]["status"] == "MISSING"
@@ -314,7 +401,9 @@ def test_historical_playback_respects_first_available_time(tmp_path: Path) -> No
     with ObservatoryStore(tmp_path / "state.sqlite3") as store:
         delayed = observation("XAUUSD", T0, "2000", receipt=T0 + timedelta(hours=2))
         store.insert_observation(delayed)
-        early = replay_interval(store, start=T0, end=T0 + timedelta(hours=1), known_at=T0 + timedelta(hours=1))
+        early = replay_interval(
+            store, start=T0, end=T0 + timedelta(hours=1), known_at=T0 + timedelta(hours=1)
+        )
         late = replay_interval(store, start=T0, end=T0 + timedelta(hours=1), known_at=T0 + timedelta(hours=2))
         assert early["observations"] == []
         assert len(late["observations"]) == 1
@@ -324,7 +413,8 @@ def test_deterministic_research_query_reports_sample_size(tmp_path: Path) -> Non
     with ObservatoryStore(tmp_path / "state.sqlite3") as store:
         seed_pair(store)
         result = answer_question(
-            store, "When gold rises while DXY also rises, what happened over the following 1 hour?",
+            store,
+            "When gold rises while DXY also rises, what happened over the following 1 hour?",
             as_of=T0 + timedelta(hours=3),
         )
         assert result["target"] == "XAUUSD"
@@ -358,10 +448,14 @@ def test_terminal_graph_renders_recorded_edges_without_random_layout() -> None:
             {"node_id": "gold", "label": "XAUUSD"},
             {"node_id": "dxy", "label": "USD_INDEX_PROXY_FED_BROAD"},
         ],
-        "edges": [{
-            "edge_type": "DIVERGED_FROM", "from_node_id": "gold", "to_node_id": "dxy",
-            "attributes": {"value": "0.4", "quality": "STALE"},
-        }],
+        "edges": [
+            {
+                "edge_type": "DIVERGED_FROM",
+                "from_node_id": "gold",
+                "to_node_id": "dxy",
+                "attributes": {"value": "0.4", "quality": "STALE"},
+            }
+        ],
     }
     text = render_graph(graph)
     assert "[ XAUUSD ]" in text
@@ -385,7 +479,9 @@ def test_textual_dashboard_navigation_smoke(tmp_path: Path) -> None:
     asyncio.run(exercise())
 
 
-def test_optional_parquet_dependency_is_explicit_when_missing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_optional_parquet_dependency_is_explicit_when_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     # This test only asserts the stable API. Environments with pyarrow installed
     # perform an empty, valid export; other environments report the exact extra.
     with ObservatoryStore(tmp_path / "state.sqlite3") as store:

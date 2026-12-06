@@ -23,6 +23,11 @@ from ragnatela.observatory_config import ObservatoryConfig
 from ragnatela.observatory_contracts import iso
 from ragnatela.observatory_providers import ObservatoryProvider, validate_batch
 from ragnatela.observatory_storage import ObservatoryStore
+from ragnatela.ownership import (
+    CollectorOwnership,
+    OwnershipLostError,
+    OwnershipSupervisor,
+)
 
 _PROCESS_MONOTONIC_STARTED = time.monotonic()
 
@@ -51,7 +56,8 @@ class ProcessLease:
         self.acquired = False
 
     def _payload(self, heartbeat: datetime) -> dict[str, object]:
-        assert self.started_at is not None
+        if self.started_at is None:
+            raise RuntimeError("legacy process lease has not started")
         return {
             "schema": "RAGNATELA_PROCESS_LEASE_V1",
             "token": self.token,
@@ -153,11 +159,16 @@ def _memory_bytes() -> int | None:
 
             class Counters(ctypes.Structure):
                 _fields_ = [
-                    ("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD),
-                    ("PeakWorkingSetSize", ctypes.c_size_t), ("WorkingSetSize", ctypes.c_size_t),
-                    ("QuotaPeakPagedPoolUsage", ctypes.c_size_t), ("QuotaPagedPoolUsage", ctypes.c_size_t),
-                    ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t), ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
-                    ("PagefileUsage", ctypes.c_size_t), ("PeakPagefileUsage", ctypes.c_size_t),
+                    ("cb", wintypes.DWORD),
+                    ("PageFaultCount", wintypes.DWORD),
+                    ("PeakWorkingSetSize", ctypes.c_size_t),
+                    ("WorkingSetSize", ctypes.c_size_t),
+                    ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                    ("PagefileUsage", ctypes.c_size_t),
+                    ("PeakPagefileUsage", ctypes.c_size_t),
                 ]
 
             counters = Counters()
@@ -177,19 +188,24 @@ def _memory_bytes() -> int | None:
         return None
 
 
-def resource_metrics(config: ObservatoryConfig, *, queue_backlog: int = 0,
-                     store: ObservatoryStore | None = None) -> dict[str, object]:
+def resource_metrics(
+    config: ObservatoryConfig, *, queue_backlog: int = 0, store: ObservatoryStore | None = None
+) -> dict[str, object]:
     usage = shutil.disk_usage(config.state_root)
     database_bytes = config.database_path.stat().st_size if config.database_path.exists() else 0
     pending = 0
     failures = 0
     if store is not None:
-        pending = int(store.connection.execute(
-            "SELECT COUNT(*) FROM prospective_outcomes WHERE status='PENDING'"
-        ).fetchone()[0])
-        failures = int(store.connection.execute(
-            "SELECT COUNT(*) FROM collection_runs WHERE status='FAILED'"
-        ).fetchone()[0])
+        pending = int(
+            store.connection.execute(
+                "SELECT COUNT(*) FROM prospective_outcomes WHERE status='PENDING'"
+            ).fetchone()[0]
+        )
+        failures = int(
+            store.connection.execute("SELECT COUNT(*) FROM collection_runs WHERE status='FAILED'").fetchone()[
+                0
+            ]
+        )
     return {
         "process_id": os.getpid(),
         "process_lifetime_seconds": round(time.monotonic() - _PROCESS_MONOTONIC_STARTED, 6),
@@ -198,7 +214,8 @@ def resource_metrics(config: ObservatoryConfig, *, queue_backlog: int = 0,
         "disk_free_bytes": usage.free,
         "database_bytes": database_bytes,
         "wal_bytes": config.database_path.with_name(config.database_path.name + "-wal").stat().st_size
-        if config.database_path.with_name(config.database_path.name + "-wal").exists() else 0,
+        if config.database_path.with_name(config.database_path.name + "-wal").exists()
+        else 0,
         "queue_backlog": queue_backlog,
         "queue_limit": config.queue_limit,
         "pending_outcomes": pending,
@@ -209,10 +226,15 @@ def resource_metrics(config: ObservatoryConfig, *, queue_backlog: int = 0,
 class CollectorService:
     service_id = "RAGNATELA_COLLECTOR"
 
-    def __init__(self, config: ObservatoryConfig, providers: Iterable[ObservatoryProvider], *,
-                 processor: CycleProcessor | None = None,
-                 clock: Callable[[], datetime] = now_utc,
-                 sleeper: Callable[[float], None] = time.sleep) -> None:
+    def __init__(
+        self,
+        config: ObservatoryConfig,
+        providers: Iterable[ObservatoryProvider],
+        *,
+        processor: CycleProcessor | None = None,
+        clock: Callable[[], datetime] = now_utc,
+        sleeper: Callable[[float], None] = time.sleep,
+    ) -> None:
         self.config = config
         self.providers = tuple(providers)
         self.clock = clock
@@ -223,13 +245,20 @@ class CollectorService:
         self.breakers = {
             provider.provider_id: CircuitBreaker(
                 config.circuit_failure_threshold, config.circuit_reset_seconds
-            ) for provider in self.providers
+            )
+            for provider in self.providers
         }
         self.last_collection: dict[str, datetime] = {}
+        self._ownership_supervisor: OwnershipSupervisor | None = None
+
+    def _assert_ownership(self) -> None:
+        if self._ownership_supervisor is not None:
+            self._ownership_supervisor.assert_healthy()
 
     @staticmethod
-    def _persist_request_ledger(store: ObservatoryStore, provider: ObservatoryProvider,
-                                *, retry_count: int, failed: bool = False) -> None:
+    def _persist_request_ledger(
+        store: ObservatoryStore, provider: ObservatoryProvider, *, retry_count: int, failed: bool = False
+    ) -> None:
         drain = getattr(provider, "drain_request_ledger", None)
         if drain is None:
             return
@@ -246,15 +275,25 @@ class CollectorService:
         self.stop_event.set()
 
     def _gap_id(self, provider: str, started: datetime, reason: str) -> str:
-        return sha256(canonical_json_bytes({
-            "provider": provider, "started": iso(started), "reason": reason,
-        })).hexdigest()
+        return sha256(
+            canonical_json_bytes(
+                {
+                    "provider": provider,
+                    "started": iso(started),
+                    "reason": reason,
+                }
+            )
+        ).hexdigest()
 
-    def collect_provider(self, store: ObservatoryStore, provider: ObservatoryProvider, *, as_of: datetime) -> dict[str, int | str]:
+    def collect_provider(
+        self, store: ObservatoryStore, provider: ObservatoryProvider, *, as_of: datetime
+    ) -> dict[str, int | str]:
         breaker = self.breakers[provider.provider_id]
         if not breaker.allow(as_of):
             return {"status": "CIRCUIT_OPEN", "inserted": 0, "duplicates": 0, "failures": 0}
-        previous = self.last_collection.get(provider.provider_id) or store.latest_successful_run(provider.provider_id)
+        previous = self.last_collection.get(provider.provider_id) or store.latest_successful_run(
+            provider.provider_id
+        )
         if previous and (as_of - previous).total_seconds() < provider.minimum_interval_seconds:
             return {"status": "RATE_LIMITED", "inserted": 0, "duplicates": 0, "failures": 0}
         run_id = uuid4().hex
@@ -282,13 +321,20 @@ class CollectorService:
                     reason = batch.gap_reason or batch.source_status
                     store.record_gap(
                         gap_id=self._gap_id(provider.provider_id, as_of, reason),
-                        provider=provider.provider_id, instrument=None, started_at=as_of,
+                        provider=provider.provider_id,
+                        instrument=None,
+                        started_at=as_of,
                         ended_at=as_of if batch.source_status == "CLOSED" else None,
-                        reason=reason, recorded_at=as_of,
+                        reason=reason,
+                        recorded_at=as_of,
                     )
                 store.finish_run(
-                    run_id, finished_at=self.clock(), status="SUCCESS", inserted=inserted,
-                    duplicates=duplicates, failures=0,
+                    run_id,
+                    finished_at=self.clock(),
+                    status="SUCCESS",
+                    inserted=inserted,
+                    duplicates=duplicates,
+                    failures=0,
                 )
                 breaker.success()
                 self.last_collection[provider.provider_id] = as_of
@@ -297,41 +343,62 @@ class CollectorService:
                 self._persist_request_ledger(store, provider, retry_count=attempt, failed=True)
                 failure = exc
                 if attempt < self.config.reconnect_attempts:
-                    self.sleeper(self.config.reconnect_base_seconds * (2 ** attempt))
-        assert failure is not None
+                    self.sleeper(self.config.reconnect_base_seconds * (2**attempt))
+        if failure is None:
+            raise RuntimeError("provider failure boundary returned no error")
         breaker.failure(as_of)
         reason = type(failure).__name__.upper()
         store.record_gap(
-            gap_id=self._gap_id(provider.provider_id, as_of, reason), provider=provider.provider_id,
-            instrument=None, started_at=as_of, ended_at=None, reason=reason, recorded_at=self.clock(),
+            gap_id=self._gap_id(provider.provider_id, as_of, reason),
+            provider=provider.provider_id,
+            instrument=None,
+            started_at=as_of,
+            ended_at=None,
+            reason=reason,
+            recorded_at=self.clock(),
             details={"message": str(failure)[:500]},
         )
         store.finish_run(
-            run_id, finished_at=self.clock(), status="FAILED", inserted=0,
-            duplicates=0, failures=1, details={"error": reason},
+            run_id,
+            finished_at=self.clock(),
+            status="FAILED",
+            inserted=0,
+            duplicates=0,
+            failures=1,
+            details={"error": reason},
         )
         return {"status": "FAILED", "inserted": 0, "duplicates": 0, "failures": 1}
 
-    def run_once(self, store: ObservatoryStore, *, as_of: datetime | None = None,
-                 heartbeat_state: str = "RUNNING") -> dict[str, object]:
+    def run_once(
+        self, store: ObservatoryStore, *, as_of: datetime | None = None, heartbeat_state: str = "RUNNING"
+    ) -> dict[str, object]:
         moment = self.clock() if as_of is None else as_of.astimezone(UTC)
-        results = {
-            provider.provider_id: self.collect_provider(store, provider, as_of=moment)
-            for provider in self.providers
-        }
+        results: dict[str, object] = {}
+        for provider in self.providers:
+            self._assert_ownership()
+            results[provider.provider_id] = self.collect_provider(store, provider, as_of=moment)
+        self._assert_ownership()
         processing_time = max(moment, self.clock())
-        processing = (self.processor.process(store, as_of=processing_time)
-                      if self.processor else {"status": "DISABLED"})
+        processing = (
+            self.processor.process(store, as_of=processing_time) if self.processor else {"status": "DISABLED"}
+        )
         store.heartbeat(
-            service_id=self.service_id, process_id=os.getpid(), started_at=self.started_at,
-            heartbeat_at=self.clock(), state=heartbeat_state, metrics=resource_metrics(self.config, store=store),
+            service_id=self.service_id,
+            process_id=os.getpid(),
+            started_at=self.started_at,
+            heartbeat_at=self.clock(),
+            state=heartbeat_state,
+            metrics=resource_metrics(self.config, store=store),
         )
         return {"as_of": iso(moment), "providers": results, "processing": processing}
 
     def run_forever(self) -> None:
         self.config.ensure_directories()
-        lease = ProcessLease(
-            self.config.lease_path, stale_seconds=self.config.lease_stale_seconds, clock=self.clock
+        ownership = CollectorOwnership(
+            self.config.database_path,
+            self.config.lease_path,
+            stale_seconds=self.config.lease_stale_seconds,
+            clock=self.clock,
         )
         previous_handlers: dict[int, object] = {}
 
@@ -345,49 +412,87 @@ class CollectorService:
                 pass
         try:
             with ExitStack() as resources:
-                resources.enter_context(lease)
+                resources.enter_context(ownership)
                 self.config.stop_path.unlink(missing_ok=True)
-                store = resources.enter_context(ObservatoryStore(self.config.database_path))
+                if ownership.fence is None:
+                    raise RuntimeError("collector ownership acquisition returned no fence")
+                store = resources.enter_context(
+                    ObservatoryStore.open_collector(
+                        self.config.database_path, ownership.fence, clock=self.clock
+                    )
+                )
+                supervisor = resources.enter_context(
+                    OwnershipSupervisor(ownership, interval_seconds=self.config.heartbeat_seconds)
+                )
+                self._ownership_supervisor = supervisor
+                store.heartbeat(
+                    service_id=self.service_id,
+                    process_id=os.getpid(),
+                    started_at=self.started_at,
+                    heartbeat_at=self.clock(),
+                    state="STARTING",
+                    metrics=resource_metrics(self.config, store=store),
+                )
                 while not self.stop_event.is_set():
                     cycle_started = time.monotonic()
+                    supervisor.assert_healthy()
                     self.run_once(store)
-                    lease.heartbeat()
                     if self.config.stop_path.exists():
                         self.request_stop()
                         break
                     deadline = cycle_started + self.config.poll_seconds
-                    next_heartbeat = time.monotonic() + self.config.heartbeat_seconds
+                    next_service_heartbeat = time.monotonic() + self.config.heartbeat_seconds
                     while not self.stop_event.is_set() and time.monotonic() < deadline:
+                        supervisor.assert_healthy()
                         if self.config.stop_path.exists():
                             self.request_stop()
                             break
                         now = time.monotonic()
-                        wait_for = max(0.0, min(0.5, deadline - now, next_heartbeat - now))
+                        wait_for = max(0.0, min(0.5, deadline - now))
                         self.stop_event.wait(wait_for)
-                        if time.monotonic() >= next_heartbeat and not self.stop_event.is_set():
-                            lease.heartbeat()
+                        if not self.stop_event.is_set() and time.monotonic() >= next_service_heartbeat:
+                            supervisor.assert_healthy()
                             store.heartbeat(
-                                service_id=self.service_id, process_id=os.getpid(),
-                                started_at=self.started_at, heartbeat_at=self.clock(), state="RUNNING",
+                                service_id=self.service_id,
+                                process_id=os.getpid(),
+                                started_at=self.started_at,
+                                heartbeat_at=self.clock(),
+                                state="RUNNING",
                                 metrics=resource_metrics(self.config, store=store),
                             )
-                            next_heartbeat = time.monotonic() + self.config.heartbeat_seconds
+                            next_service_heartbeat = time.monotonic() + self.config.heartbeat_seconds
+                supervisor.assert_healthy()
                 stop_requested = self.clock()
                 store.heartbeat(
-                    service_id=self.service_id, process_id=os.getpid(),
-                    started_at=self.started_at, heartbeat_at=stop_requested, state="STOP_REQUESTED",
+                    service_id=self.service_id,
+                    process_id=os.getpid(),
+                    started_at=self.started_at,
+                    heartbeat_at=stop_requested,
+                    state="STOP_REQUESTED",
                     metrics=resource_metrics(self.config, store=store),
                 )
                 store.heartbeat(
-                    service_id=self.service_id, process_id=os.getpid(),
-                    started_at=self.started_at, heartbeat_at=self.clock(), state="FINAL_CHECKPOINT",
+                    service_id=self.service_id,
+                    process_id=os.getpid(),
+                    started_at=self.started_at,
+                    heartbeat_at=self.clock(),
+                    state="FINAL_CHECKPOINT",
                     metrics=resource_metrics(self.config, store=store),
                 )
                 store.heartbeat(
-                    service_id=self.service_id, process_id=os.getpid(), started_at=self.started_at,
-                    heartbeat_at=self.clock(), state="STOPPED", metrics=resource_metrics(self.config, store=store),
+                    service_id=self.service_id,
+                    process_id=os.getpid(),
+                    started_at=self.started_at,
+                    heartbeat_at=self.clock(),
+                    state="STOPPED",
+                    metrics=resource_metrics(self.config, store=store),
                 )
+                supervisor.assert_healthy()
+        except OwnershipLostError:
+            self.request_stop()
+            raise
         finally:
+            self._ownership_supervisor = None
             for code, handler in previous_handlers.items():
                 signal.signal(code, handler)  # type: ignore[arg-type]
 
@@ -399,6 +504,10 @@ def request_graceful_stop(config: ObservatoryConfig) -> Path:
 
 
 __all__ = [
-    "ActiveLeaseError", "CircuitBreaker", "CollectorService", "ProcessLease",
-    "request_graceful_stop", "resource_metrics",
+    "ActiveLeaseError",
+    "CircuitBreaker",
+    "CollectorService",
+    "ProcessLease",
+    "request_graceful_stop",
+    "resource_metrics",
 ]

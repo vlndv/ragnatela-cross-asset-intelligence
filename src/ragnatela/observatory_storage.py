@@ -7,10 +7,11 @@ never own the collector lifecycle.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import sqlite3
 import threading
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -26,8 +27,17 @@ from ragnatela.observatory_contracts import (
     RelationshipRecord,
     iso,
 )
+from ragnatela.ownership import (
+    OwnershipFence,
+    ensure_ownership_schema,
+    verify_fence,
+)
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
+
+COLLECTOR_FENCED_WRITER = "COLLECTOR_FENCED_WRITER"
+CONTROLLED_OFFLINE_RESEARCH_WRITER = "CONTROLLED_OFFLINE_RESEARCH_WRITER"
+READ_ONLY_READER = "READ_ONLY_READER"
 
 
 SCHEMA = """
@@ -227,10 +237,61 @@ def _json(value: Any) -> str:
     return canonical_json_bytes(value).decode("utf-8")
 
 
+def _process_exists(process_id: int) -> bool | None:
+    if process_id <= 0:
+        return False
+    if os.name == "nt":
+        try:
+            import ctypes
+            from ctypes import wintypes
+
+            process = ctypes.windll.kernel32.OpenProcess(0x1000, False, process_id)
+            if not process:
+                error = ctypes.get_last_error()
+                return False if error in {0, 87, 1168} else None
+            try:
+                exit_code = wintypes.DWORD()
+                if not ctypes.windll.kernel32.GetExitCodeProcess(process, ctypes.byref(exit_code)):
+                    return None
+                return int(exit_code.value) == 259  # STILL_ACTIVE
+            finally:
+                ctypes.windll.kernel32.CloseHandle(process)
+        except (AttributeError, OSError):
+            return None
+    try:
+        os.kill(process_id, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return None
+    return True
+
+
 class ObservatoryStore:
-    def __init__(self, path: Path, *, read_only: bool = False) -> None:
+    def __init__(
+        self,
+        path: Path,
+        *,
+        read_only: bool = False,
+        writer_mode: str = CONTROLLED_OFFLINE_RESEARCH_WRITER,
+        fence: OwnershipFence | None = None,
+        clock: Callable[[], datetime] | None = None,
+    ) -> None:
         self.path = Path(path).expanduser().resolve()
         self.read_only = read_only
+        self.writer_mode = READ_ONLY_READER if read_only else writer_mode
+        self.fence = fence
+        self.clock = clock or (lambda: datetime.now(UTC))
+        if self.writer_mode == COLLECTOR_FENCED_WRITER and fence is None:
+            raise ValueError("collector fenced writer requires an ownership fence")
+        if self.writer_mode not in {
+            COLLECTOR_FENCED_WRITER,
+            CONTROLLED_OFFLINE_RESEARCH_WRITER,
+            READ_ONLY_READER,
+        }:
+            raise ValueError(f"unknown writer mode: {self.writer_mode}")
         if read_only:
             uri = f"file:{self.path.as_posix()}?mode=ro"
             self.connection = sqlite3.connect(uri, uri=True, timeout=5.0)
@@ -243,11 +304,33 @@ class ObservatoryStore:
         if not read_only:
             self.connection.execute("PRAGMA journal_mode = WAL")
             self.connection.execute("PRAGMA synchronous = FULL")
+            if self.writer_mode == CONTROLLED_OFFLINE_RESEARCH_WRITER:
+                self._reject_active_collector()
             self.initialize()
 
     @classmethod
     def open_read_only(cls, path: Path) -> ObservatoryStore:
         return cls(path, read_only=True)
+
+    @classmethod
+    def open_collector(
+        cls, path: Path, fence: OwnershipFence, *, clock: Callable[[], datetime] | None = None
+    ) -> ObservatoryStore:
+        return cls(path, writer_mode=COLLECTOR_FENCED_WRITER, fence=fence, clock=clock)
+
+    def _reject_active_collector(self) -> None:
+        table = self.connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='collector_ownership'"
+        ).fetchone()
+        if table is None:
+            return
+        active = self.connection.execute(
+            "SELECT generation FROM collector_ownership WHERE singleton_id=1 AND state='ACTIVE'"
+        ).fetchone()
+        if active is not None:
+            raise PermissionError(
+                f"offline writer rejected: collector generation {active[0]} owns this database"
+            )
 
     def close(self) -> None:
         self.connection.close()
@@ -269,6 +352,10 @@ class ObservatoryStore:
         self._write_guard()
         try:
             self.connection.execute("BEGIN IMMEDIATE")
+            if self.writer_mode == COLLECTOR_FENCED_WRITER:
+                if self.fence is None:
+                    raise RuntimeError("collector fenced writer has no ownership fence")
+                verify_fence(self.connection, self.fence, now=self.clock())
             yield self.connection
             self.connection.commit()
         except Exception:
@@ -278,13 +365,16 @@ class ObservatoryStore:
     def initialize(self) -> None:
         self._write_guard()
         self.connection.executescript(SCHEMA)
+        ensure_ownership_schema(self.connection)
         self.connection.execute(
             "INSERT OR IGNORE INTO schema_meta(key, value) VALUES('schema_version', ?)",
             (str(SCHEMA_VERSION),),
         )
-        current = int(self.connection.execute(
-            "SELECT value FROM schema_meta WHERE key='schema_version'"
-        ).fetchone()["value"])
+        current = int(
+            self.connection.execute("SELECT value FROM schema_meta WHERE key='schema_version'").fetchone()[
+                "value"
+            ]
+        )
         if current > SCHEMA_VERSION:
             raise ValueError("database schema is newer than this RAGNATELA build")
         if current < 0:
@@ -292,7 +382,7 @@ class ObservatoryStore:
         # Earlier schemas are compatible, append-only pre-release schemas.
         # ``SCHEMA`` has already created the newer append-only tables before this marker
         # advances, so a failed open never destroys prior data.
-        if current in {0, 1, 2}:
+        if current in {0, 1, 2, 3}:
             self.connection.execute(
                 "UPDATE schema_meta SET value=? WHERE key='schema_version'",
                 (str(SCHEMA_VERSION),),
@@ -319,25 +409,44 @@ class ObservatoryStore:
         """
         self._write_guard()
         required = {
-            "request_id", "provider", "endpoint_class", "http_method", "started_at",
-            "finished_at", "outcome", "record_count", "bytes_received", "retry_count",
-            "rate_limit_state", "estimated_expenditure_usd", "data_quality",
+            "request_id",
+            "provider",
+            "endpoint_class",
+            "http_method",
+            "started_at",
+            "finished_at",
+            "outcome",
+            "record_count",
+            "bytes_received",
+            "retry_count",
+            "rate_limit_state",
+            "estimated_expenditure_usd",
+            "data_quality",
         }
         if not required.issubset(request):
             raise ValueError("provider request ledger entry is incomplete")
-        self.connection.execute(
-            """INSERT OR IGNORE INTO provider_requests VALUES(
-            ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-            (
-                request["request_id"], request["provider"], request["endpoint_class"],
-                request["http_method"], request["started_at"], request["finished_at"],
-                request["outcome"], request.get("status_code"), request["record_count"],
-                request["bytes_received"], request["retry_count"], request["rate_limit_state"],
-                request["estimated_expenditure_usd"], request["data_quality"],
-                _json(request.get("details", {})),
-            ),
-        )
-        self.connection.commit()
+        with self.transaction() as conn:
+            conn.execute(
+                """INSERT OR IGNORE INTO provider_requests VALUES(
+                ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (
+                    request["request_id"],
+                    request["provider"],
+                    request["endpoint_class"],
+                    request["http_method"],
+                    request["started_at"],
+                    request["finished_at"],
+                    request["outcome"],
+                    request.get("status_code"),
+                    request["record_count"],
+                    request["bytes_received"],
+                    request["retry_count"],
+                    request["rate_limit_state"],
+                    request["estimated_expenditure_usd"],
+                    request["data_quality"],
+                    _json(request.get("details", {})),
+                ),
+            )
 
     def provider_requests(self, *, provider: str | None = None, limit: int = 1000) -> list[dict[str, Any]]:
         where = " WHERE provider=?" if provider else ""
@@ -353,8 +462,9 @@ class ObservatoryStore:
             result.append(item)
         return result
 
-    def gaps(self, *, start: datetime | None = None, end: datetime | None = None,
-             limit: int = 1000) -> list[dict[str, Any]]:
+    def gaps(
+        self, *, start: datetime | None = None, end: datetime | None = None, limit: int = 1000
+    ) -> list[dict[str, Any]]:
         clauses: list[str] = []
         params: list[Any] = []
         if start:
@@ -365,7 +475,8 @@ class ObservatoryStore:
             params.append(iso(end))
         where = " WHERE " + " AND ".join(clauses) if clauses else ""
         rows = self.connection.execute(
-            f"SELECT * FROM data_gaps{where} ORDER BY started_at,gap_id LIMIT ?", (*params, limit),
+            f"SELECT * FROM data_gaps{where} ORDER BY started_at,gap_id LIMIT ?",
+            (*params, limit),
         ).fetchall()
         result: list[dict[str, Any]] = []
         for row in rows:
@@ -376,71 +487,118 @@ class ObservatoryStore:
 
     def begin_run(self, run_id: str, provider: str, started_at: datetime) -> None:
         self._write_guard()
-        self.connection.execute(
-            "INSERT INTO collection_runs(run_id,provider,started_at,status) VALUES(?,?,?,'RUNNING')",
-            (run_id, provider, iso(started_at)),
-        )
-        self.connection.commit()
+        with self.transaction() as conn:
+            conn.execute(
+                "INSERT INTO collection_runs(run_id,provider,started_at,status) VALUES(?,?,?,'RUNNING')",
+                (run_id, provider, iso(started_at)),
+            )
 
-    def finish_run(self, run_id: str, *, finished_at: datetime, status: str,
-                   inserted: int, duplicates: int, failures: int,
-                   details: dict[str, Any] | None = None) -> None:
+    def finish_run(
+        self,
+        run_id: str,
+        *,
+        finished_at: datetime,
+        status: str,
+        inserted: int,
+        duplicates: int,
+        failures: int,
+        details: dict[str, Any] | None = None,
+    ) -> None:
         self._write_guard()
-        self.connection.execute(
-            """UPDATE collection_runs SET finished_at=?,status=?,inserted_count=?,
-            duplicate_count=?,failure_count=?,details_json=? WHERE run_id=?""",
-            (iso(finished_at), status, inserted, duplicates, failures, _json(details or {}), run_id),
-        )
-        self.connection.commit()
+        with self.transaction() as conn:
+            conn.execute(
+                """UPDATE collection_runs SET finished_at=?,status=?,inserted_count=?,
+                duplicate_count=?,failure_count=?,details_json=? WHERE run_id=?""",
+                (iso(finished_at), status, inserted, duplicates, failures, _json(details or {}), run_id),
+            )
 
     def insert_observation(self, record: ObservationRecord) -> bool:
         self._write_guard()
         p = record.payload()
-        existing = self.connection.execute(
-            """SELECT 1 FROM observations WHERE source=? AND source_symbol=?
-            AND source_timestamp=? AND timeframe=? AND price_basis=? AND value_text IS ?
-            AND bid_text IS ? AND ask_text IS ? AND open_text IS ? AND high_text IS ?
-            AND low_text IS ? AND close_text IS ? AND volume_text IS ?
-            AND quality_flags_json=? LIMIT 1""",
-            (
-                record.source, record.source_symbol, p["source_timestamp"], record.timeframe,
-                record.price_basis, p["value"], p["bid"], p["ask"], p["open"], p["high"],
-                p["low"], p["close"], p["volume"], _json(p["quality_flags"]),
-            ),
-        ).fetchone()
-        if existing is not None:
-            return False
         values = (
-            record.record_id, record.instrument, record.source, record.source_symbol,
-            p["source_timestamp"], p["receipt_timestamp"], p["first_available_timestamp"],
-            record.timeframe, record.price_basis, p["value"], record.unit, record.currency,
-            p["bid"], p["ask"], p["open"], p["high"], p["low"], p["close"], p["volume"],
-            record.market_status.value, record.freshness_seconds, record.quality.value,
-            _json(p["quality_flags"]), record.collection_run_id, _json(p),
+            record.record_id,
+            record.instrument,
+            record.source,
+            record.source_symbol,
+            p["source_timestamp"],
+            p["receipt_timestamp"],
+            p["first_available_timestamp"],
+            record.timeframe,
+            record.price_basis,
+            p["value"],
+            record.unit,
+            record.currency,
+            p["bid"],
+            p["ask"],
+            p["open"],
+            p["high"],
+            p["low"],
+            p["close"],
+            p["volume"],
+            record.market_status.value,
+            record.freshness_seconds,
+            record.quality.value,
+            _json(p["quality_flags"]),
+            record.collection_run_id,
+            _json(p),
         )
-        cursor = self.connection.execute(
-            """INSERT OR IGNORE INTO observations VALUES(
-            ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", values,
-        )
-        self.connection.commit()
-        return cursor.rowcount == 1
+        with self.transaction() as conn:
+            existing = conn.execute(
+                """SELECT 1 FROM observations WHERE source=? AND source_symbol=?
+                AND source_timestamp=? AND timeframe=? AND price_basis=? AND value_text IS ?
+                AND bid_text IS ? AND ask_text IS ? AND open_text IS ? AND high_text IS ?
+                AND low_text IS ? AND close_text IS ? AND volume_text IS ?
+                AND quality_flags_json=? LIMIT 1""",
+                (
+                    record.source,
+                    record.source_symbol,
+                    p["source_timestamp"],
+                    record.timeframe,
+                    record.price_basis,
+                    p["value"],
+                    p["bid"],
+                    p["ask"],
+                    p["open"],
+                    p["high"],
+                    p["low"],
+                    p["close"],
+                    p["volume"],
+                    _json(p["quality_flags"]),
+                ),
+            ).fetchone()
+            if existing is not None:
+                return False
+            cursor = conn.execute(
+                """INSERT OR IGNORE INTO observations VALUES(
+                ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                values,
+            )
+            return cursor.rowcount == 1
 
     def latest_successful_run(self, provider: str) -> datetime | None:
         row = self.connection.execute(
             """SELECT started_at FROM collection_runs WHERE provider=? AND status='SUCCESS'
-            ORDER BY started_at DESC LIMIT 1""", (provider,),
+            ORDER BY started_at DESC LIMIT 1""",
+            (provider,),
         ).fetchone()
         if row is None:
             return None
         return datetime.fromisoformat(str(row["started_at"]))
 
-    def observations(self, *, instrument: str | None = None,
-                     start: datetime | None = None, end: datetime | None = None,
-                     available_as_of: datetime | None = None,
-                     source: str | None = None, timeframe: str | None = None,
-                     price_basis: str | None = None, quality: str | None = None,
-                     after_record_id: str | None = None,
-                     limit: int = 10_000) -> list[dict[str, Any]]:
+    def observations(
+        self,
+        *,
+        instrument: str | None = None,
+        start: datetime | None = None,
+        end: datetime | None = None,
+        available_as_of: datetime | None = None,
+        source: str | None = None,
+        timeframe: str | None = None,
+        price_basis: str | None = None,
+        quality: str | None = None,
+        after_record_id: str | None = None,
+        limit: int = 10_000,
+    ) -> list[dict[str, Any]]:
         clauses: list[str] = []
         params: list[Any] = []
         if instrument:
@@ -488,9 +646,9 @@ class ObservatoryStore:
             result.append(payload)
         return result
 
-    def append_observation_revision(self, *, record: ObservationRecord,
-                                    supersedes_record_id: str, recorded_at: datetime,
-                                    reason: str) -> bool:
+    def append_observation_revision(
+        self, *, record: ObservationRecord, supersedes_record_id: str, recorded_at: datetime, reason: str
+    ) -> bool:
         """Append a corrected observation and immutable revision lineage."""
         self._write_guard()
         if not reason.strip():
@@ -500,32 +658,63 @@ class ObservatoryStore:
         ).fetchone()
         if prior is None:
             raise ValueError("superseded observation does not exist")
-        if any((prior["instrument"] != record.instrument, prior["source"] != record.source,
+        if any(
+            (
+                prior["instrument"] != record.instrument,
+                prior["source"] != record.source,
                 prior["source_symbol"] != record.source_symbol,
                 prior["source_timestamp"] != iso(record.source_timestamp),
-                prior["timeframe"] != record.timeframe, prior["price_basis"] != record.price_basis)):
+                prior["timeframe"] != record.timeframe,
+                prior["price_basis"] != record.price_basis,
+            )
+        ):
             raise ValueError("revision identity does not match superseded observation")
         lineage = self.connection.execute(
             "SELECT logical_observation_id,revision_number FROM observation_revisions WHERE record_id=?",
             (supersedes_record_id,),
         ).fetchone()
-        logical_id = (str(lineage["logical_observation_id"]) if lineage else supersedes_record_id)
-        revision = (int(lineage["revision_number"]) + 1 if lineage else 2)
+        logical_id = str(lineage["logical_observation_id"]) if lineage else supersedes_record_id
+        revision = int(lineage["revision_number"]) + 1 if lineage else 2
         p = record.payload()
         values = (
-            record.record_id, record.instrument, record.source, record.source_symbol,
-            p["source_timestamp"], p["receipt_timestamp"], p["first_available_timestamp"],
-            record.timeframe, record.price_basis, p["value"], record.unit, record.currency,
-            p["bid"], p["ask"], p["open"], p["high"], p["low"], p["close"], p["volume"],
-            record.market_status.value, record.freshness_seconds, record.quality.value,
-            _json(p["quality_flags"]), record.collection_run_id, _json(p),
+            record.record_id,
+            record.instrument,
+            record.source,
+            record.source_symbol,
+            p["source_timestamp"],
+            p["receipt_timestamp"],
+            p["first_available_timestamp"],
+            record.timeframe,
+            record.price_basis,
+            p["value"],
+            record.unit,
+            record.currency,
+            p["bid"],
+            p["ask"],
+            p["open"],
+            p["high"],
+            p["low"],
+            p["close"],
+            p["volume"],
+            record.market_status.value,
+            record.freshness_seconds,
+            record.quality.value,
+            _json(p["quality_flags"]),
+            record.collection_run_id,
+            _json(p),
         )
         with self.transaction() as conn:
             if lineage is None:
                 conn.execute(
                     "INSERT INTO observation_revisions VALUES(?,?,?,?,?,?)",
-                    (supersedes_record_id, logical_id, 1, None, prior["receipt_timestamp"],
-                     "ORIGINAL_OBSERVATION"),
+                    (
+                        supersedes_record_id,
+                        logical_id,
+                        1,
+                        None,
+                        prior["receipt_timestamp"],
+                        "ORIGINAL_OBSERVATION",
+                    ),
                 )
             inserted = conn.execute(
                 "INSERT OR IGNORE INTO observations VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -535,8 +724,14 @@ class ObservatoryStore:
                 return False
             conn.execute(
                 "INSERT INTO observation_revisions VALUES(?,?,?,?,?,?)",
-                (record.record_id, logical_id, revision, supersedes_record_id,
-                 iso(recorded_at), reason.strip()),
+                (
+                    record.record_id,
+                    logical_id,
+                    revision,
+                    supersedes_record_id,
+                    iso(recorded_at),
+                    reason.strip(),
+                ),
             )
         return True
 
@@ -551,12 +746,12 @@ class ObservatoryStore:
 
     def set_cursor(self, provider: str, stream: str, cursor: str, updated_at: datetime) -> None:
         self._write_guard()
-        self.connection.execute(
-            """INSERT INTO provider_cursors VALUES(?,?,?,?) ON CONFLICT(provider,stream)
-            DO UPDATE SET cursor=excluded.cursor,updated_at=excluded.updated_at""",
-            (provider, stream, cursor, iso(updated_at)),
-        )
-        self.connection.commit()
+        with self.transaction() as conn:
+            conn.execute(
+                """INSERT INTO provider_cursors VALUES(?,?,?,?) ON CONFLICT(provider,stream)
+                DO UPDATE SET cursor=excluded.cursor,updated_at=excluded.updated_at""",
+                (provider, stream, cursor, iso(updated_at)),
+            )
 
     def get_cursor(self, provider: str, stream: str = "DEFAULT") -> str | None:
         row = self.connection.execute(
@@ -564,42 +759,72 @@ class ObservatoryStore:
         ).fetchone()
         return None if row is None else str(row["cursor"])
 
-    def record_gap(self, *, gap_id: str, provider: str, instrument: str | None,
-                   started_at: datetime, ended_at: datetime | None, reason: str,
-                   recorded_at: datetime, details: dict[str, Any] | None = None) -> None:
+    def record_gap(
+        self,
+        *,
+        gap_id: str,
+        provider: str,
+        instrument: str | None,
+        started_at: datetime,
+        ended_at: datetime | None,
+        reason: str,
+        recorded_at: datetime,
+        details: dict[str, Any] | None = None,
+    ) -> None:
         self._write_guard()
-        self.connection.execute(
-            "INSERT OR IGNORE INTO data_gaps VALUES(?,?,?,?,?,?,?,?)",
-            (gap_id, provider, instrument, iso(started_at), None if ended_at is None else iso(ended_at),
-             reason, iso(recorded_at), _json(details or {})),
-        )
-        self.connection.commit()
+        with self.transaction() as conn:
+            conn.execute(
+                "INSERT OR IGNORE INTO data_gaps VALUES(?,?,?,?,?,?,?,?)",
+                (
+                    gap_id,
+                    provider,
+                    instrument,
+                    iso(started_at),
+                    None if ended_at is None else iso(ended_at),
+                    reason,
+                    iso(recorded_at),
+                    _json(details or {}),
+                ),
+            )
 
     def close_open_gaps(self, provider: str, *, ended_at: datetime) -> int:
         """Close durable provider outages only after a successful available response."""
         self._write_guard()
-        cursor = self.connection.execute(
-            "UPDATE data_gaps SET ended_at=? WHERE provider=? AND ended_at IS NULL",
-            (iso(ended_at), provider),
-        )
-        self.connection.commit()
-        return int(cursor.rowcount)
+        with self.transaction() as conn:
+            cursor = conn.execute(
+                "UPDATE data_gaps SET ended_at=? WHERE provider=? AND ended_at IS NULL",
+                (iso(ended_at), provider),
+            )
+            return int(cursor.rowcount)
 
     def append_relationship(self, record: RelationshipRecord) -> bool:
         self._write_guard()
         p = record.payload()
-        cursor = self.connection.execute(
-            "INSERT OR IGNORE INTO relationships VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            (record.record_id, record.kind.value, record.left_instrument, record.right_instrument,
-             p["as_of"], p["available_at"], record.window, record.sample_count,
-             record.algorithm_version, p["value"], record.classification, record.quality.value,
-             _json(p["source_observation_ids"]), _json(p)),
-        )
-        self.connection.commit()
-        return cursor.rowcount == 1
+        with self.transaction() as conn:
+            cursor = conn.execute(
+                "INSERT OR IGNORE INTO relationships VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (
+                    record.record_id,
+                    record.kind.value,
+                    record.left_instrument,
+                    record.right_instrument,
+                    p["as_of"],
+                    p["available_at"],
+                    record.window,
+                    record.sample_count,
+                    record.algorithm_version,
+                    p["value"],
+                    record.classification,
+                    record.quality.value,
+                    _json(p["source_observation_ids"]),
+                    _json(p),
+                ),
+            )
+            return cursor.rowcount == 1
 
-    def relationships(self, *, as_of: datetime | None = None, kind: str | None = None,
-                      limit: int = 1000) -> list[dict[str, Any]]:
+    def relationships(
+        self, *, as_of: datetime | None = None, kind: str | None = None, limit: int = 1000
+    ) -> list[dict[str, Any]]:
         clauses: list[str] = []
         params: list[Any] = []
         if as_of:
@@ -617,52 +842,89 @@ class ObservatoryStore:
 
     def append_node(self, node: GraphNode) -> None:
         self._write_guard()
-        self.connection.execute(
-            "INSERT OR IGNORE INTO graph_nodes VALUES(?,?,?,?,?,?,?)",
-            (node.node_id, iso(node.valid_from), iso(node.recorded_at), node.node_type,
-             node.natural_key, node.label, _json(node.attributes)),
-        )
-        self.connection.commit()
+        with self.transaction() as conn:
+            conn.execute(
+                "INSERT OR IGNORE INTO graph_nodes VALUES(?,?,?,?,?,?,?)",
+                (
+                    node.node_id,
+                    iso(node.valid_from),
+                    iso(node.recorded_at),
+                    node.node_type,
+                    node.natural_key,
+                    node.label,
+                    _json(node.attributes),
+                ),
+            )
 
     def append_edge(self, edge: GraphEdge) -> None:
         self._write_guard()
-        self.connection.execute(
-            "INSERT OR IGNORE INTO graph_edges VALUES(?,?,?,?,?,?,?,?)",
-            (edge.edge_id, edge.edge_type, edge.from_node_id, edge.to_node_id,
-             iso(edge.valid_from), iso(edge.recorded_at), edge.relationship_record_id,
-             _json(edge.attributes)),
-        )
-        self.connection.commit()
+        with self.transaction() as conn:
+            conn.execute(
+                "INSERT OR IGNORE INTO graph_edges VALUES(?,?,?,?,?,?,?,?)",
+                (
+                    edge.edge_id,
+                    edge.edge_type,
+                    edge.from_node_id,
+                    edge.to_node_id,
+                    iso(edge.valid_from),
+                    iso(edge.recorded_at),
+                    edge.relationship_record_id,
+                    _json(edge.attributes),
+                ),
+            )
 
     def graph_snapshot(self, *, valid_at: datetime, known_at: datetime | None = None) -> dict[str, Any]:
         known = valid_at if known_at is None else known_at
         params = (iso(valid_at), iso(known))
-        nodes = [dict(row) for row in self.connection.execute(
-            """SELECT * FROM graph_nodes WHERE valid_from<=? AND recorded_at<=?
-            ORDER BY node_type,natural_key,valid_from,recorded_at""", params
-        )]
-        edges = [dict(row) for row in self.connection.execute(
-            """SELECT * FROM graph_edges WHERE valid_from<=? AND recorded_at<=?
-            ORDER BY edge_type,from_node_id,to_node_id,valid_from,recorded_at""", params
-        )]
+        nodes = [
+            dict(row)
+            for row in self.connection.execute(
+                """SELECT * FROM graph_nodes WHERE valid_from<=? AND recorded_at<=?
+            ORDER BY node_type,natural_key,valid_from,recorded_at""",
+                params,
+            )
+        ]
+        edges = [
+            dict(row)
+            for row in self.connection.execute(
+                """SELECT * FROM graph_edges WHERE valid_from<=? AND recorded_at<=?
+            ORDER BY edge_type,from_node_id,to_node_id,valid_from,recorded_at""",
+                params,
+            )
+        ]
         for row in nodes:
             row["attributes"] = json.loads(row.pop("attributes_json"))
         for row in edges:
             row["attributes"] = json.loads(row.pop("attributes_json"))
         return {"valid_at": iso(valid_at), "known_at": iso(known), "nodes": nodes, "edges": edges}
 
-    def register_event(self, *, event_id: str, event_type: str, observed_at: datetime,
-                       available_at: datetime, registered_at: datetime,
-                       input_snapshot: dict[str, Any], eligibility_version: str,
-                       horizons_seconds: Sequence[int]) -> None:
+    def register_event(
+        self,
+        *,
+        event_id: str,
+        event_type: str,
+        observed_at: datetime,
+        available_at: datetime,
+        registered_at: datetime,
+        input_snapshot: dict[str, Any],
+        eligibility_version: str,
+        horizons_seconds: Sequence[int],
+    ) -> None:
         self._write_guard()
         if available_at > registered_at:
             raise ValueError("event cannot be registered before it was available")
         with self.transaction() as conn:
             conn.execute(
                 "INSERT INTO prospective_events VALUES(?,?,?,?,?,?,?,'PENDING_OUTCOME')",
-                (event_id, event_type, iso(observed_at), iso(available_at), iso(registered_at),
-                 _json(input_snapshot), eligibility_version),
+                (
+                    event_id,
+                    event_type,
+                    iso(observed_at),
+                    iso(available_at),
+                    iso(registered_at),
+                    _json(input_snapshot),
+                    eligibility_version,
+                ),
             )
             conn.execute(
                 "INSERT INTO event_state_history VALUES(?,?,?,?,?)",
@@ -682,49 +944,78 @@ class ObservatoryStore:
                 )
 
     def pending_outcomes(self, as_of: datetime) -> list[dict[str, Any]]:
-        return [dict(row) for row in self.connection.execute(
-            """SELECT o.*,e.event_type,e.observed_at,e.input_snapshot_json
+        return [
+            dict(row)
+            for row in self.connection.execute(
+                """SELECT o.*,e.event_type,e.observed_at,e.input_snapshot_json
             FROM prospective_outcomes o JOIN prospective_events e USING(event_id)
             WHERE o.status='PENDING' AND o.matures_at<=? ORDER BY o.matures_at,o.event_id""",
-            (iso(as_of),),
-        )]
+                (iso(as_of),),
+            )
+        ]
 
-    def complete_outcome(self, *, event_id: str, horizon_seconds: int, evaluated_at: datetime,
-                         status: str, value: Decimal | None, quality: DataQuality,
-                         details: dict[str, Any]) -> None:
+    def complete_outcome(
+        self,
+        *,
+        event_id: str,
+        horizon_seconds: int,
+        evaluated_at: datetime,
+        status: str,
+        value: Decimal | None,
+        quality: DataQuality,
+        details: dict[str, Any],
+    ) -> None:
         self._write_guard()
-        pending = self.connection.execute(
-            "SELECT matures_at,status FROM prospective_outcomes WHERE event_id=? AND horizon_seconds=?",
-            (event_id, horizon_seconds),
-        ).fetchone()
-        if pending is None:
-            raise ValueError("prospective outcome does not exist")
-        if pending["status"] != "PENDING":
-            raise ValueError("prospective outcome is not pending")
-        if iso(evaluated_at) < pending["matures_at"]:
-            raise ValueError("prospective outcome has not matured")
-        value_text = None if value is None else format(value, "f")
-        self.connection.execute(
-            """UPDATE prospective_outcomes SET status=?,evaluated_at=?,value_text=?,quality=?,details_json=?
-            WHERE event_id=? AND horizon_seconds=? AND status='PENDING'""",
-            (status, iso(evaluated_at), value_text, quality.value, _json(details), event_id, horizon_seconds),
-        )
-        remaining = self.connection.execute(
-            "SELECT COUNT(*) AS n FROM prospective_outcomes WHERE event_id=? AND status='PENDING'",
-            (event_id,),
-        ).fetchone()["n"]
-        next_state = "MATURE" if remaining == 0 else "PARTIALLY_MATURE"
-        self.connection.execute("UPDATE prospective_events SET status=? WHERE event_id=?", (next_state, event_id))
-        self.connection.execute(
-            "INSERT OR IGNORE INTO event_state_history VALUES(?,?,?,?,?)",
-            (event_id, next_state, iso(evaluated_at), "OUTCOME_EVALUATED", _json({
-                "horizon_seconds": horizon_seconds, "outcome_status": status,
-            })),
-        )
-        self.connection.commit()
+        with self.transaction() as conn:
+            pending = conn.execute(
+                "SELECT matures_at,status FROM prospective_outcomes WHERE event_id=? AND horizon_seconds=?",
+                (event_id, horizon_seconds),
+            ).fetchone()
+            if pending is None:
+                raise ValueError("prospective outcome does not exist")
+            if pending["status"] != "PENDING":
+                raise ValueError("prospective outcome is not pending")
+            if iso(evaluated_at) < pending["matures_at"]:
+                raise ValueError("prospective outcome has not matured")
+            value_text = None if value is None else format(value, "f")
+            conn.execute(
+                """UPDATE prospective_outcomes SET status=?,evaluated_at=?,value_text=?,quality=?,details_json=?
+                WHERE event_id=? AND horizon_seconds=? AND status='PENDING'""",
+                (
+                    status,
+                    iso(evaluated_at),
+                    value_text,
+                    quality.value,
+                    _json(details),
+                    event_id,
+                    horizon_seconds,
+                ),
+            )
+            remaining = conn.execute(
+                "SELECT COUNT(*) AS n FROM prospective_outcomes WHERE event_id=? AND status='PENDING'",
+                (event_id,),
+            ).fetchone()["n"]
+            next_state = "MATURE" if remaining == 0 else "PARTIALLY_MATURE"
+            conn.execute("UPDATE prospective_events SET status=? WHERE event_id=?", (next_state, event_id))
+            conn.execute(
+                "INSERT OR IGNORE INTO event_state_history VALUES(?,?,?,?,?)",
+                (
+                    event_id,
+                    next_state,
+                    iso(evaluated_at),
+                    "OUTCOME_EVALUATED",
+                    _json(
+                        {
+                            "horizon_seconds": horizon_seconds,
+                            "outcome_status": status,
+                        }
+                    ),
+                ),
+            )
 
-    def event_history(self, *, event_id: str | None = None,
-                      known_at: datetime | None = None, limit: int = 500) -> list[dict[str, Any]]:
+    def event_history(
+        self, *, event_id: str | None = None, known_at: datetime | None = None, limit: int = 500
+    ) -> list[dict[str, Any]]:
         clauses: list[str] = []
         params: list[Any] = []
         if event_id:
@@ -746,30 +1037,70 @@ class ObservatoryStore:
             result.append(item)
         return result
 
-    def heartbeat(self, *, service_id: str, process_id: int, started_at: datetime,
-                  heartbeat_at: datetime, state: str, metrics: dict[str, Any]) -> None:
+    def heartbeat(
+        self,
+        *,
+        service_id: str,
+        process_id: int,
+        started_at: datetime,
+        heartbeat_at: datetime,
+        state: str,
+        metrics: dict[str, Any],
+    ) -> None:
         self._write_guard()
-        self.connection.execute(
-            """INSERT INTO service_heartbeats VALUES(?,?,?,?,?,?) ON CONFLICT(service_id)
-            DO UPDATE SET process_id=excluded.process_id,started_at=excluded.started_at,
-            heartbeat_at=excluded.heartbeat_at,
-            state=excluded.state,metrics_json=excluded.metrics_json""",
-            (service_id, process_id, iso(started_at), iso(heartbeat_at), state, _json(metrics)),
-        )
-        self.connection.commit()
+        with self.transaction() as conn:
+            conn.execute(
+                """INSERT INTO service_heartbeats VALUES(?,?,?,?,?,?) ON CONFLICT(service_id)
+                DO UPDATE SET process_id=excluded.process_id,started_at=excluded.started_at,
+                heartbeat_at=excluded.heartbeat_at,
+                state=excluded.state,metrics_json=excluded.metrics_json""",
+                (service_id, process_id, iso(started_at), iso(heartbeat_at), state, _json(metrics)),
+            )
 
     def service_status(self, service_id: str = "RAGNATELA_COLLECTOR") -> dict[str, Any]:
         row = self.connection.execute(
             "SELECT * FROM service_heartbeats WHERE service_id=?", (service_id,)
         ).fetchone()
         if row is None:
-            return {"service_id": service_id, "state": "NOT_STARTED"}
-        result = dict(row)
-        result["metrics"] = json.loads(result.pop("metrics_json"))
+            result: dict[str, Any] = {"service_id": service_id, "state": "NOT_STARTED"}
+        else:
+            result = dict(row)
+            result["metrics"] = json.loads(result.pop("metrics_json"))
+        ownership_table = self.connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='collector_ownership'"
+        ).fetchone()
+        ownership = (
+            self.connection.execute(
+                """SELECT owner_id,generation,process_id,acquired_at,heartbeat_at,
+            stale_seconds,state,released_at FROM collector_ownership WHERE singleton_id=1"""
+            ).fetchone()
+            if ownership_table
+            else None
+        )
+        if ownership is not None:
+            owner = dict(ownership)
+            heartbeat = datetime.fromisoformat(str(owner["heartbeat_at"]))
+            age = (datetime.now(UTC) - heartbeat).total_seconds()
+            process_alive = _process_exists(int(owner["process_id"]))
+            owner["heartbeat_age_seconds"] = round(age, 6)
+            owner["process_alive"] = process_alive
+            result["ownership"] = owner
+            if owner["state"] == "ACTIVE":
+                if process_alive is False:
+                    result["effective_state"] = "CRASHED"
+                elif age >= float(owner["stale_seconds"]):
+                    result["effective_state"] = "STALE"
+                elif result.get("state") not in {"STARTING", "RUNNING", "STOP_REQUESTED", "FINAL_CHECKPOINT"}:
+                    result["effective_state"] = "UNKNOWN"
+                else:
+                    result["effective_state"] = result["state"]
+            else:
+                result["effective_state"] = result.get("state", "UNKNOWN")
         return result
 
-    def add_research_document(self, *, document_id: str, title: str, body: str,
-                              source_ref: str, recorded_at: datetime, sha256: str) -> None:
+    def add_research_document(
+        self, *, document_id: str, title: str, body: str, source_ref: str, recorded_at: datetime, sha256: str
+    ) -> None:
         self._write_guard()
         with self.transaction() as conn:
             conn.execute(
@@ -786,7 +1117,8 @@ class ObservatoryStore:
         if fts and fts["value"] == "AVAILABLE":
             rows = self.connection.execute(
                 """SELECT d.* FROM research_fts f JOIN research_documents d USING(document_id)
-                WHERE research_fts MATCH ? ORDER BY rank LIMIT ?""", (query, limit)
+                WHERE research_fts MATCH ? ORDER BY rank LIMIT ?""",
+                (query, limit),
             ).fetchall()
         else:
             pattern = f"%{query}%"
@@ -800,12 +1132,20 @@ class ObservatoryStore:
         return str(self.connection.execute("PRAGMA integrity_check").fetchone()[0])
 
     def backup(self, destination: Path) -> Path:
-        self._write_guard()
         target = Path(destination).expanduser().resolve()
         target.parent.mkdir(parents=True, exist_ok=True)
         output = sqlite3.connect(target)
         try:
-            self.connection.backup(output)
+            if self.writer_mode == COLLECTOR_FENCED_WRITER:
+                with self.transaction():
+                    uri = f"file:{self.path.as_posix()}?mode=ro"
+                    source = sqlite3.connect(uri, uri=True, timeout=5.0)
+                    try:
+                        source.backup(output)
+                    finally:
+                        source.close()
+            else:
+                self.connection.backup(output)
         finally:
             output.close()
         return target
@@ -816,6 +1156,23 @@ class ObservatoryStore:
         target = Path(destination).expanduser().resolve()
         if not source.is_file():
             raise FileNotFoundError(source)
+        if target.exists():
+            existing = sqlite3.connect(target, timeout=5.0)
+            try:
+                table = existing.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='collector_ownership'"
+                ).fetchone()
+                active = (
+                    existing.execute(
+                        "SELECT 1 FROM collector_ownership WHERE singleton_id=1 AND state='ACTIVE'"
+                    ).fetchone()
+                    if table
+                    else None
+                )
+                if active is not None:
+                    raise PermissionError("cannot restore over an actively owned collector database")
+            finally:
+                existing.close()
         target.parent.mkdir(parents=True, exist_ok=True)
         temporary = target.with_suffix(target.suffix + ".restore")
         shutil.copy2(source, temporary)
@@ -831,4 +1188,10 @@ class ObservatoryStore:
         return target
 
 
-__all__ = ["SCHEMA_VERSION", "ObservatoryStore"]
+__all__ = [
+    "COLLECTOR_FENCED_WRITER",
+    "CONTROLLED_OFFLINE_RESEARCH_WRITER",
+    "READ_ONLY_READER",
+    "SCHEMA_VERSION",
+    "ObservatoryStore",
+]

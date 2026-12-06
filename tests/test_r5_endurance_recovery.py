@@ -126,7 +126,10 @@ def test_harness_uses_monotonic_elapsed_and_writes_checkpoints(tmp_path: Path) -
     assert summary["classification"] == "FOUR_HOUR_SUPERVISED_ENDURANCE_PARTIAL"
     ledger = json.loads((evidence / "FOUR_HOUR_EXECUTION_LEDGER.json").read_text(encoding="utf-8"))
     assert [row["state"] for row in ledger["timeline"]] == [
-        "RUNNING", "STOP_REQUESTED", "FINAL_CHECKPOINT", "STOPPED",
+        "RUNNING",
+        "STOP_REQUESTED",
+        "FINAL_CHECKPOINT",
+        "STOPPED",
     ]
     assert (evidence / "FOUR_HOUR_RESOURCE_PROFILE.csv").is_file()
     assert (evidence / "FOUR_HOUR_HEALTH_TIMELINE.csv").is_file()
@@ -151,12 +154,16 @@ def test_injected_provider_failure_is_bounded_and_recovers(tmp_path: Path) -> No
         assert first["providers"]["TEST_PROVIDER"]["status"] == "FAILED"
         assert second["providers"]["TEST_PROVIDER"]["status"] == "SUCCESS"
         assert store.integrity_check() == "ok"
-        assert store.connection.execute(
-            "SELECT COUNT(*) FROM collection_runs WHERE status='FAILED'"
-        ).fetchone()[0] == 1
-        assert store.connection.execute(
-            "SELECT COUNT(*) FROM data_gaps WHERE ended_at IS NULL"
-        ).fetchone()[0] == 0
+        assert (
+            store.connection.execute("SELECT COUNT(*) FROM collection_runs WHERE status='FAILED'").fetchone()[
+                0
+            ]
+            == 1
+        )
+        assert (
+            store.connection.execute("SELECT COUNT(*) FROM data_gaps WHERE ended_at IS NULL").fetchone()[0]
+            == 0
+        )
 
 
 def test_circuit_breaker_blocks_then_recovers_and_closes_outage(tmp_path: Path) -> None:
@@ -181,15 +188,17 @@ def test_circuit_breaker_blocks_then_recovers_and_closes_outage(tmp_path: Path) 
         assert first["providers"]["TEST_PROVIDER"]["status"] == "FAILED"
         assert second["providers"]["TEST_PROVIDER"]["status"] == "FAILED"
         assert blocked["providers"]["TEST_PROVIDER"]["status"] == "CIRCUIT_OPEN"
-        assert store.connection.execute(
-            "SELECT COUNT(*) FROM data_gaps WHERE ended_at IS NULL"
-        ).fetchone()[0] == 2
+        assert (
+            store.connection.execute("SELECT COUNT(*) FROM data_gaps WHERE ended_at IS NULL").fetchone()[0]
+            == 2
+        )
         times[0] += timedelta(seconds=1)
         recovered = service.run_once(store, as_of=times[0])
         assert recovered["providers"]["TEST_PROVIDER"]["status"] == "SUCCESS"
-        assert store.connection.execute(
-            "SELECT COUNT(*) FROM data_gaps WHERE ended_at IS NULL"
-        ).fetchone()[0] == 0
+        assert (
+            store.connection.execute("SELECT COUNT(*) FROM data_gaps WHERE ended_at IS NULL").fetchone()[0]
+            == 0
+        )
 
 
 def test_duplicate_observation_is_rejected_without_cursor_regression(tmp_path: Path) -> None:
@@ -209,8 +218,17 @@ def test_health_state_transitions_and_alert_deduplication(tmp_path: Path) -> Non
     path = tmp_path / "state.sqlite3"
     with ObservatoryStore(path) as store:
         assert HEALTH_STATES == {
-            "HEALTHY", "DEGRADED", "SOURCE_UNAVAILABLE", "MARKET_CLOSED", "STALE",
-            "RECOVERING", "SUSPENDED", "STOPPED", "UNKNOWN",
+            "HEALTHY",
+            "DEGRADED",
+            "SOURCE_UNAVAILABLE",
+            "MARKET_CLOSED",
+            "STALE",
+            "RECOVERING",
+            "SUSPENDED",
+            "STOPPED",
+            "CRASHED",
+            "OWNERSHIP_LOST",
+            "UNKNOWN",
         }
         assert classify_operational_health(store, now=T0)["status"] == "STOPPED"
         first = evaluate_operational_health(store, now=T0, database_path=path)
@@ -227,13 +245,14 @@ def test_health_state_transitions_and_alert_deduplication(tmp_path: Path) -> Non
             metrics={"queue_backlog": 0, "queue_limit": 10},
         )
         assert classify_operational_health(store, now=T0)["status"] == "HEALTHY"
-        assert classify_operational_health(
-            store, now=T0 + timedelta(minutes=3), heartbeat_stale_seconds=120
-        )["status"] == "STALE"
+        assert (
+            classify_operational_health(store, now=T0 + timedelta(minutes=3), heartbeat_stale_seconds=120)[
+                "status"
+            ]
+            == "STALE"
+        )
         persist_alerts(store, [])
-        assert store.connection.execute(
-            "SELECT status FROM operational_alerts"
-        ).fetchone()[0] == "RESOLVED"
+        assert store.connection.execute("SELECT status FROM operational_alerts").fetchone()[0] == "RESOLVED"
 
 
 def test_resource_metrics_include_lifetime_and_wal(tmp_path: Path) -> None:

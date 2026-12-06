@@ -55,14 +55,19 @@ def test_r6_duration_and_owner_authorization_are_fail_closed(tmp_path: Path) -> 
     with pytest.raises(PermissionError, match="receipt"):
         plan(mode="24H", duration_seconds=R6_FULL_DURATION_SECONDS, authorization=None)
     with pytest.raises(ValueError, match="86,400"):
-        plan(mode="24H", duration_seconds=23 * 3600, authorization=None,
-             authorization_receipt=tmp_path / "receipt.json")
+        plan(
+            mode="24H",
+            duration_seconds=23 * 3600,
+            authorization=None,
+            authorization_receipt=tmp_path / "receipt.json",
+        )
     with pytest.raises(ValueError, match="300"):
         plan(duration_seconds=301)
 
 
 def test_r6_receipt_binds_run_commit_sources_state_and_zero_cost(tmp_path: Path) -> None:
     config = ObservatoryConfig(state_root=tmp_path / "state")
+    evidence_root = tmp_path / "private-evidence"
     receipt = tmp_path / "receipt.json"
     document = {
         "schema": R6_AUTHORIZATION_SCHEMA,
@@ -73,6 +78,7 @@ def test_r6_receipt_binds_run_commit_sources_state_and_zero_cost(tmp_path: Path)
         "source_configuration": list(R6_SOURCE_CONFIGURATION),
         "provider_ids": list(PROVIDERS),
         "state_root_identity": state_root_identity(config.state_root),
+        "private_evidence_root_identity": state_root_identity(evidence_root),
         "maximum_duration_seconds": 86_400,
         "credential_source": "WINDOWS_CREDENTIAL_MANAGER",
         "supervision_and_stop": "CHECKPOINTED_LOOPBACK_SUPERVISION_AND_STOP_FILE",
@@ -81,15 +87,22 @@ def test_r6_receipt_binds_run_commit_sources_state_and_zero_cost(tmp_path: Path)
         "expenditure_ceiling_usd": "0",
         "execution_environment": "WINDOWS",
         "trading_execution_authorization": "NONE",
+        "ownership_safety": "SQLITE_GENERATION_FENCING_AND_BOUNDED_HEARTBEAT_V2",
         "approved_at": "2026-12-05T12:00:00+00:00",
     }
     receipt.write_text(json.dumps(document), encoding="utf-8")
     live_plan = plan(
-        run_id="R6-LIVE-001", mode="24H", duration_seconds=86_400,
-        authorization=None, authorization_receipt=receipt,
+        run_id="R6-LIVE-001",
+        mode="24H",
+        duration_seconds=86_400,
+        authorization=None,
+        authorization_receipt=receipt,
     )
     digest = validate_owner_authorization(
-        plan=live_plan, config=config, provider_ids=PROVIDERS,
+        plan=live_plan,
+        config=config,
+        provider_ids=PROVIDERS,
+        evidence_root=evidence_root,
         environment={"RAGNATELA_OANDA_CREDENTIAL_SOURCE": "WINDOWS_CREDENTIAL_MANAGER"},
     )
     assert digest and len(digest) == 64
@@ -97,7 +110,10 @@ def test_r6_receipt_binds_run_commit_sources_state_and_zero_cost(tmp_path: Path)
     receipt.write_text(json.dumps(document), encoding="utf-8")
     with pytest.raises(PermissionError, match="expenditure_ceiling_usd"):
         validate_owner_authorization(
-            plan=live_plan, config=config, provider_ids=PROVIDERS,
+            plan=live_plan,
+            config=config,
+            provider_ids=PROVIDERS,
+            evidence_root=evidence_root,
             environment={"RAGNATELA_OANDA_CREDENTIAL_SOURCE": "WINDOWS_CREDENTIAL_MANAGER"},
         )
 
@@ -114,11 +130,14 @@ class EmptyProvider:
 
 def test_r6_smoke_runs_bounded_authenticated_readers_and_backup(tmp_path: Path) -> None:
     config = ObservatoryConfig(
-        state_root=tmp_path / "state", poll_seconds=0.05,
-        heartbeat_seconds=0.01, lease_stale_seconds=1,
+        state_root=tmp_path / "state",
+        poll_seconds=0.05,
+        heartbeat_seconds=0.01,
+        lease_stale_seconds=1,
     )
     result = run_r6_qualification(
-        plan=plan(), config=config,
+        plan=plan(),
+        config=config,
         providers=tuple(EmptyProvider(provider) for provider in PROVIDERS),
         evidence_root=tmp_path / "evidence",
     )
@@ -135,8 +154,10 @@ def test_r6_smoke_runs_bounded_authenticated_readers_and_backup(tmp_path: Path) 
 
 def test_r6_emergency_stop_is_early_bounded_and_releases_lease(tmp_path: Path) -> None:
     config = ObservatoryConfig(
-        state_root=tmp_path / "state", poll_seconds=0.05,
-        heartbeat_seconds=0.01, lease_stale_seconds=1,
+        state_root=tmp_path / "state",
+        poll_seconds=0.05,
+        heartbeat_seconds=0.01,
+        lease_stale_seconds=1,
     )
     calls = 0
 
@@ -147,9 +168,11 @@ def test_r6_emergency_stop_is_early_bounded_and_releases_lease(tmp_path: Path) -
             config.stop_path.write_text("owner stop", encoding="utf-8")
 
     result = run_r6_qualification(
-        plan=plan(duration_seconds=1), config=config,
+        plan=plan(duration_seconds=1),
+        config=config,
         providers=tuple(EmptyProvider(provider) for provider in PROVIDERS),
-        evidence_root=tmp_path / "evidence", sleeper=stop_after_first_wait,
+        evidence_root=tmp_path / "evidence",
+        sleeper=stop_after_first_wait,
     )
     assert result["classification"] == "R6_ENGINEERING_SMOKE_PARTIAL"
     assert result["actual_elapsed_seconds"] < 1
@@ -161,18 +184,24 @@ def test_windows_task_specs_are_demand_start_least_privilege_and_secret_free(tmp
     executable = (tmp_path / "venv" / "Scripts" / "ragnatela.exe").resolve()
     state = (tmp_path / "state").resolve()
     xml = windows_task_xml(
-        executable=executable, state_root=state, principal_id="S-1-5-21-1000",
+        executable=executable,
+        state_root=state,
+        principal_id="S-1-5-21-1000",
         working_directory=tmp_path.resolve(),
     )
     assert "<Triggers />" in xml and "BootTrigger" not in xml
     assert "<ExecutionTimeLimit>PT25H</ExecutionTimeLimit>" in xml
     assert str(tmp_path.resolve()) in xml
     r6_xml = windows_r6_qualification_task_xml(
-        executable=executable, state_root=state,
+        executable=executable,
+        state_root=state,
         evidence_root=(tmp_path / "evidence").resolve(),
         authorization_receipt=(tmp_path / "private" / "authorization.json").resolve(),
-        principal_id="S-1-5-21-1000", run_id="R6-LIVE-001",
-        candidate_commit=CANDIDATE, api_port=8765, working_directory=tmp_path.resolve(),
+        principal_id="S-1-5-21-1000",
+        run_id="R6-LIVE-001",
+        candidate_commit=CANDIDATE,
+        api_port=8765,
+        working_directory=tmp_path.resolve(),
     )
     assert "<Enabled>false</Enabled>" in r6_xml
     assert "--mode 24h" in r6_xml and "--resume" in r6_xml
@@ -184,22 +213,30 @@ def test_monitoring_detects_wal_growth_without_modifying_database(tmp_path: Path
     database = tmp_path / "ragnatela.sqlite3"
     with ObservatoryStore(database) as store:
         store.heartbeat(
-            service_id="RAGNATELA_COLLECTOR", process_id=1,
-            started_at=datetime.now(UTC), heartbeat_at=datetime.now(UTC),
-            state="RUNNING", metrics={"queue_backlog": 0, "queue_limit": 10},
+            service_id="RAGNATELA_COLLECTOR",
+            process_id=1,
+            started_at=datetime.now(UTC),
+            heartbeat_at=datetime.now(UTC),
+            state="RUNNING",
+            metrics={"queue_backlog": 0, "queue_limit": 10},
         )
         wal = database.with_name(database.name + "-wal")
         wal.write_bytes(b"x" * 32)
         alerts = evaluate_operational_health(
-            store, now=datetime.now(UTC), database_path=database,
-            minimum_disk_free_bytes=0, maximum_wal_bytes=16,
+            store,
+            now=datetime.now(UTC),
+            database_path=database,
+            minimum_disk_free_bytes=0,
+            maximum_wal_bytes=16,
         )
         assert "EXCESSIVE_WAL_GROWTH" in {row["alert_type"] for row in alerts}
 
 
 @pytest.mark.parametrize(("status", "rate_limit"), [(504, "NOT_OBSERVED"), (429, "OBSERVED")])
 def test_http_504_and_429_are_detected_and_redacted(
-    monkeypatch: pytest.MonkeyPatch, status: int, rate_limit: str,
+    monkeypatch: pytest.MonkeyPatch,
+    status: int,
+    rate_limit: str,
 ) -> None:
     class Response:
         def __init__(self) -> None:
@@ -223,8 +260,10 @@ def test_http_504_and_429_are_detected_and_redacted(
 
     monkeypatch.setattr(http.client, "HTTPSConnection", Connection)
     transport = ReadOnlyHttpsTransport(
-        provider="R6_TEST", allowed_host="example.invalid",
-        allowed_paths=frozenset({"/read-only"}), authorization="Bearer secret",
+        provider="R6_TEST",
+        allowed_host="example.invalid",
+        allowed_paths=frozenset({"/read-only"}),
+        authorization="Bearer secret",
     )
     with pytest.raises(ReadOnlyTransportError, match=f"HTTP {status}"):
         transport.get("/read-only", {}, endpoint_class="SIMULATED", retry_count=2)

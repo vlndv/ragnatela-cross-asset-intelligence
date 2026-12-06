@@ -23,6 +23,7 @@ from ragnatela.observatory_config import ObservatoryConfig
 from ragnatela.observatory_providers import ASSET_UNIVERSE
 from ragnatela.observatory_service import CollectorService, request_graceful_stop
 from ragnatela.observatory_storage import ObservatoryStore
+from ragnatela.ownership import CollectorOwnership, OwnershipSupervisor
 from ragnatela.provider_check import check_oanda_read_only
 from ragnatela.provider_registry import configured_providers
 from ragnatela.r6_endurance import (
@@ -167,7 +168,10 @@ def main(argv: list[str] | None = None) -> int:
         return _write(payload)
     if args.command != "serve":
         observatory = ObservatoryConfig.from_environment()
-        if args.command in {"observatory-run", "endurance-run", "qualification-run", "r6-qualification-run"} and args.state_root:
+        if (
+            args.command in {"observatory-run", "endurance-run", "qualification-run", "r6-qualification-run"}
+            and args.state_root
+        ):
             root = Path(args.state_root)
             if not root.is_absolute():
                 raise ValueError("--state-root must be absolute")
@@ -177,7 +181,22 @@ def main(argv: list[str] | None = None) -> int:
             service = CollectorService(observatory, providers, processor=LiveRelationshipProcessor())
             if args.once:
                 observatory.ensure_directories()
-                with ObservatoryStore(observatory.database_path) as store:
+                ownership = CollectorOwnership(
+                    observatory.database_path,
+                    observatory.lease_path,
+                    stale_seconds=observatory.lease_stale_seconds,
+                )
+                with (
+                    ownership,
+                    ObservatoryStore.open_collector(
+                        observatory.database_path,
+                        ownership.fence,  # type: ignore[arg-type]
+                    ) as store,
+                    OwnershipSupervisor(
+                        ownership, interval_seconds=observatory.heartbeat_seconds
+                    ) as supervisor,
+                ):
+                    service._ownership_supervisor = supervisor
                     return _write(service.run_once(store, heartbeat_state="STOPPED"))
             service.run_forever()
             return 0
@@ -193,32 +212,39 @@ def main(argv: list[str] | None = None) -> int:
                 checkpoint_seconds=args.checkpoint_seconds,
                 authorization=args.authorization,
             )
-            return _write(run_bounded_endurance(
-                plan=plan,
-                config=replace(observatory, poll_seconds=args.poll_seconds),
-                providers=configured_providers(),
-                evidence_root=evidence_root,
-            ))
+            return _write(
+                run_bounded_endurance(
+                    plan=plan,
+                    config=replace(observatory, poll_seconds=args.poll_seconds),
+                    providers=configured_providers(),
+                    evidence_root=evidence_root,
+                )
+            )
         if args.command == "qualification-run":
             if args.authorization != "R5_BOUNDED_SUPERVISED":
                 raise PermissionError("explicit R5_BOUNDED_SUPERVISED authorization is required")
             evidence_root = Path(args.evidence_root)
             if not evidence_root.is_absolute():
                 raise ValueError("--evidence-root must be absolute")
-            return _write(run_supervised_qualification(
-                run_id=args.run_id,
-                config=replace(observatory, poll_seconds=60.0),
-                evidence_root=evidence_root,
-                schedule=SupervisedSchedule(),
-                api_port=args.api_port,
-            ))
+            return _write(
+                run_supervised_qualification(
+                    run_id=args.run_id,
+                    config=replace(observatory, poll_seconds=60.0),
+                    evidence_root=evidence_root,
+                    schedule=SupervisedSchedule(),
+                    api_port=args.api_port,
+                )
+            )
         if args.command == "r6-qualification-run":
             evidence_root = Path(args.evidence_root)
             if not evidence_root.is_absolute():
                 raise ValueError("--evidence-root must be absolute")
             mode = args.mode.upper()
-            duration = (R6_FULL_DURATION_SECONDS if mode == "24H"
-                        else (args.duration_seconds if args.duration_seconds is not None else 120.0))
+            duration = (
+                R6_FULL_DURATION_SECONDS
+                if mode == "24H"
+                else (args.duration_seconds if args.duration_seconds is not None else 120.0)
+            )
             if mode == "24H" and args.duration_seconds not in {None, R6_FULL_DURATION_SECONDS}:
                 raise ValueError("24h mode duration is frozen at 86,400 seconds")
             plan = R6EndurancePlan(
@@ -233,16 +259,19 @@ def main(argv: list[str] | None = None) -> int:
                 candidate_commit=args.candidate_commit,
                 api_port=args.api_port,
                 authorization=R6_SMOKE_AUTHORIZATION if mode == "SMOKE" else None,
-                authorization_receipt=(Path(args.authorization_receipt)
-                                       if args.authorization_receipt else None),
+                authorization_receipt=(
+                    Path(args.authorization_receipt) if args.authorization_receipt else None
+                ),
             )
-            return _write(run_r6_qualification(
-                plan=plan,
-                config=replace(observatory, poll_seconds=plan.poll_seconds),
-                providers=configured_providers(),
-                evidence_root=evidence_root,
-                resume=args.resume,
-            ))
+            return _write(
+                run_r6_qualification(
+                    plan=plan,
+                    config=replace(observatory, poll_seconds=plan.poll_seconds),
+                    providers=configured_providers(),
+                    evidence_root=evidence_root,
+                    resume=args.resume,
+                )
+            )
         if args.command == "observatory-stop":
             return _write({"status": "STOP_REQUESTED", "path": str(request_graceful_stop(observatory))})
         if args.command == "provider-health":
@@ -253,11 +282,14 @@ def main(argv: list[str] | None = None) -> int:
                 with ObservatoryStore.open_read_only(observatory.database_path) as store:
                     status = store.service_status()
                     requests = store.provider_requests(limit=50)
-            return _write({
-                "service": status, "assets": ASSET_UNIVERSE,
-                "configured_providers": [provider.provider_id for provider in providers],
-                "recent_requests": requests,
-            })
+            return _write(
+                {
+                    "service": status,
+                    "assets": ASSET_UNIVERSE,
+                    "configured_providers": [provider.provider_id for provider in providers],
+                    "recent_requests": requests,
+                }
+            )
         if args.command == "provider-check":
             return _write(check_oanda_read_only())
         if args.command == "dashboard":
@@ -266,22 +298,28 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "service-spec":
             if args.platform == "windows" and not args.principal_id:
                 raise ValueError("--principal-id is required for a least-privilege Windows task")
-            content = (windows_task_xml(
-                executable=Path(args.executable), state_root=observatory.state_root,
-                principal_id=args.principal_id,
-                working_directory=Path(args.working_directory) if args.working_directory else None,
+            content = (
+                windows_task_xml(
+                    executable=Path(args.executable),
+                    state_root=observatory.state_root,
+                    principal_id=args.principal_id,
+                    working_directory=Path(args.working_directory) if args.working_directory else None,
+                )
+                if args.platform == "windows"
+                else linux_systemd_unit(executable=Path(args.executable), state_root=observatory.state_root)
             )
-                       if args.platform == "windows" else
-                       linux_systemd_unit(executable=Path(args.executable), state_root=observatory.state_root))
             sys.stdout.write(content)
             return 0
         if args.command == "r6-task-spec":
             content = windows_r6_qualification_task_xml(
-                executable=Path(args.executable), state_root=Path(args.state_root),
+                executable=Path(args.executable),
+                state_root=Path(args.state_root),
                 evidence_root=Path(args.evidence_root),
                 authorization_receipt=Path(args.authorization_receipt),
-                principal_id=args.principal_id, run_id=args.run_id,
-                candidate_commit=args.candidate_commit, api_port=args.api_port,
+                principal_id=args.principal_id,
+                run_id=args.run_id,
+                candidate_commit=args.candidate_commit,
+                api_port=args.api_port,
                 working_directory=Path(args.working_directory) if args.working_directory else None,
             )
             sys.stdout.write(content)
@@ -294,21 +332,39 @@ def main(argv: list[str] | None = None) -> int:
         if not observatory.database_path.exists():
             return _write({"status": "UNAVAILABLE", "reason": "OBSERVATORY_DATABASE_NOT_FOUND"})
         read_only = args.command not in {"analyze", "backup"}
-        with (ObservatoryStore.open_read_only(observatory.database_path) if read_only
-              else ObservatoryStore(observatory.database_path)) as store:
+        with (
+            ObservatoryStore.open_read_only(observatory.database_path)
+            if read_only
+            else ObservatoryStore(observatory.database_path)
+        ) as store:
             if args.command == "observatory-status":
                 return _write(store.service_status())
             if args.command == "inspect":
                 as_of = _datetime(args.as_of, default=datetime.now(UTC))
-                return _write({"instrument": args.instrument, "observations": store.observations(
-                    instrument=args.instrument, start=_datetime(args.start), end=_datetime(args.end),
-                    available_as_of=as_of,
-                )})
+                return _write(
+                    {
+                        "instrument": args.instrument,
+                        "observations": store.observations(
+                            instrument=args.instrument,
+                            start=_datetime(args.start),
+                            end=_datetime(args.end),
+                            available_as_of=as_of,
+                        ),
+                    }
+                )
             if args.command in {"correlations", "divergences", "regimes"}:
-                kind = {"correlations": "CORRELATION", "divergences": "DIVERGENCE", "regimes": "REGIME"}[args.command]
-                return _write({"kind": kind, "relationships": store.relationships(
-                    as_of=_datetime(args.as_of, default=datetime.now(UTC)), kind=kind,
-                )})
+                kind = {"correlations": "CORRELATION", "divergences": "DIVERGENCE", "regimes": "REGIME"}[
+                    args.command
+                ]
+                return _write(
+                    {
+                        "kind": kind,
+                        "relationships": store.relationships(
+                            as_of=_datetime(args.as_of, default=datetime.now(UTC)),
+                            kind=kind,
+                        ),
+                    }
+                )
             if args.command == "graph":
                 at = _datetime(args.at)
                 assert at is not None
@@ -325,8 +381,11 @@ def main(argv: list[str] | None = None) -> int:
                 start, as_of = _datetime(args.start), _datetime(args.as_of)
                 assert start is not None and as_of is not None
                 records = persist_pair_relationships(
-                    store, left_instrument=args.left, right_instrument=args.right,
-                    start=start, as_of=as_of,
+                    store,
+                    left_instrument=args.left,
+                    right_instrument=args.right,
+                    start=start,
+                    as_of=as_of,
                 )
                 graph = TemporalGraph(store)
                 for record in records:
@@ -334,8 +393,13 @@ def main(argv: list[str] | None = None) -> int:
                 return _write({"relationships": [record.payload() for record in records]})
             if args.command == "backup":
                 destination = store.backup(Path(args.destination))
-                return _write({"status": "BACKUP_CREATED", "path": str(destination),
-                               "integrity": store.integrity_check()})
+                return _write(
+                    {
+                        "status": "BACKUP_CREATED",
+                        "path": str(destination),
+                        "integrity": store.integrity_check(),
+                    }
+                )
         raise AssertionError("unhandled observatory command")
     config = ServiceConfig.from_environment()
     host = args.host or config.host

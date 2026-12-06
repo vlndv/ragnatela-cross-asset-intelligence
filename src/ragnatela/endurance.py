@@ -22,7 +22,6 @@ from ragnatela.observatory_contracts import iso
 from ragnatela.observatory_providers import ObservatoryProvider
 from ragnatela.observatory_service import (
     CollectorService,
-    ProcessLease,
     now_utc,
     resource_metrics,
 )
@@ -32,6 +31,7 @@ from ragnatela.operational_monitoring import (
     evaluate_operational_health,
     persist_alerts,
 )
+from ragnatela.ownership import CollectorOwnership, OwnershipSupervisor
 
 BOUNDED_AUTHORIZATION = "R5_BOUNDED_SUPERVISED"
 SOAK_AUTHORIZATION = "R5_OWNER_APPROVED_24H_SOAK"
@@ -177,8 +177,13 @@ class EnduranceEvidence:
 
 def _counts(store: ObservatoryStore) -> dict[str, int]:
     tables = (
-        "observations", "relationships", "graph_edges", "prospective_events",
-        "prospective_outcomes", "provider_requests", "data_gaps",
+        "observations",
+        "relationships",
+        "graph_edges",
+        "prospective_events",
+        "prospective_outcomes",
+        "provider_requests",
+        "data_gaps",
     )
     return {
         table: int(store.connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
@@ -242,7 +247,12 @@ def run_bounded_endurance(
         clock=clock,
         sleeper=sleeper,
     )
-    lease = ProcessLease(config.lease_path, stale_seconds=config.lease_stale_seconds, clock=clock)
+    ownership = CollectorOwnership(
+        config.database_path,
+        config.lease_path,
+        stale_seconds=config.lease_stale_seconds,
+        clock=clock,
+    )
     started_utc = clock().astimezone(UTC)
     started_monotonic = monotonic()
     evidence.state("RUNNING", started_utc)
@@ -250,7 +260,16 @@ def run_bounded_endurance(
     final_counts: dict[str, int] = {}
     completed = False
     administrative_stop = False
-    with lease, ObservatoryStore(config.database_path) as store:
+    with (
+        ownership,
+        ObservatoryStore.open_collector(
+            config.database_path,
+            ownership.fence,
+            clock=clock,  # type: ignore[arg-type]
+        ) as store,
+        OwnershipSupervisor(ownership, interval_seconds=config.heartbeat_seconds) as supervisor,
+    ):
+        service._ownership_supervisor = supervisor
         config.stop_path.unlink(missing_ok=True)
         initial_counts = _counts(store)
         initial_snapshot = build_intelligence_snapshot(
@@ -260,6 +279,7 @@ def run_bounded_endurance(
         next_sample = started_monotonic
         next_checkpoint = started_monotonic
         while True:
+            supervisor.renew_if_due()
             current_monotonic = monotonic()
             elapsed = max(0.0, current_monotonic - started_monotonic)
             if elapsed >= plan.duration_seconds:
@@ -272,9 +292,12 @@ def run_bounded_endurance(
                 cycle = service.run_once(store, as_of=clock())
                 evidence.cycles.append(cycle)
                 expenditure = sum(
-                    (Decimal(str(row[0])) for row in store.connection.execute(
-                        "SELECT estimated_expenditure_usd FROM provider_requests"
-                    )),
+                    (
+                        Decimal(str(row[0]))
+                        for row in store.connection.execute(
+                            "SELECT estimated_expenditure_usd FROM provider_requests"
+                        )
+                    ),
                     Decimal(0),
                 )
                 if expenditure > plan.expenditure_ceiling_usd:
@@ -283,11 +306,13 @@ def run_bounded_endurance(
             if current_monotonic >= next_sample:
                 sampled_at = clock()
                 metrics = resource_metrics(config, store=store)
-                evidence.resources.append({
-                    "sampled_at": iso(sampled_at),
-                    "elapsed_seconds": round(elapsed, 6),
-                    **metrics,
-                })
+                evidence.resources.append(
+                    {
+                        "sampled_at": iso(sampled_at),
+                        "elapsed_seconds": round(elapsed, 6),
+                        **metrics,
+                    }
+                )
                 health = classify_operational_health(
                     store, now=sampled_at, heartbeat_stale_seconds=max(120, int(plan.poll_seconds * 2))
                 )
@@ -298,12 +323,14 @@ def run_bounded_endurance(
                     cursor_stale_seconds=28_800,
                 )
                 persist_alerts(store, alerts)
-                evidence.health.append({
-                    "sampled_at": iso(sampled_at),
-                    "elapsed_seconds": round(elapsed, 6),
-                    "status": health["status"],
-                    "alert_count": len(alerts),
-                })
+                evidence.health.append(
+                    {
+                        "sampled_at": iso(sampled_at),
+                        "elapsed_seconds": round(elapsed, 6),
+                        "status": health["status"],
+                        "alert_count": len(alerts),
+                    }
+                )
                 next_sample += plan.sample_seconds
             if current_monotonic >= next_checkpoint:
                 evidence.summary = {
@@ -356,14 +383,18 @@ def run_bounded_endurance(
         )
         evidence.state("STOPPED", finished_utc)
         evidence.source_coverage(_source_coverage(store, started_utc))
-        duplicate_count = int(store.connection.execute(
-            "SELECT COALESCE(SUM(duplicate_count),0) FROM collection_runs WHERE started_at>=?",
-            (iso(started_utc),),
-        ).fetchone()[0])
-        failure_count = int(store.connection.execute(
-            "SELECT COALESCE(SUM(failure_count),0) FROM collection_runs WHERE started_at>=?",
-            (iso(started_utc),),
-        ).fetchone()[0])
+        duplicate_count = int(
+            store.connection.execute(
+                "SELECT COALESCE(SUM(duplicate_count),0) FROM collection_runs WHERE started_at>=?",
+                (iso(started_utc),),
+            ).fetchone()[0]
+        )
+        failure_count = int(
+            store.connection.execute(
+                "SELECT COALESCE(SUM(failure_count),0) FROM collection_runs WHERE started_at>=?",
+                (iso(started_utc),),
+            ).fetchone()[0]
+        )
         request_count = final_counts["provider_requests"] - initial_counts["provider_requests"]
         missing_providers = sorted(set(plan.expected_provider_ids) - set(provider_ids))
         if plan.duration_seconds == 14_400 and completed and not missing_providers and not failure_count:
@@ -395,6 +426,8 @@ def run_bounded_endurance(
             "resource_summary": _resource_summary(evidence.resources),
         }
         evidence.checkpoint()
+        supervisor.assert_healthy()
+    service._ownership_supervisor = None
     return evidence.summary
 
 

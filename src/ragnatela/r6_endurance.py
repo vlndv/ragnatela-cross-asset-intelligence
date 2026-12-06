@@ -27,17 +27,20 @@ from ragnatela.live_processing import LiveRelationshipProcessor
 from ragnatela.observatory_config import ObservatoryConfig
 from ragnatela.observatory_contracts import iso
 from ragnatela.observatory_providers import ObservatoryProvider
-from ragnatela.observatory_service import CollectorService, ProcessLease, now_utc, resource_metrics
+from ragnatela.observatory_service import CollectorService, now_utc, resource_metrics
 from ragnatela.observatory_storage import ObservatoryStore
 from ragnatela.operational_monitoring import (
     classify_operational_health,
     evaluate_operational_health,
     persist_alerts,
 )
+from ragnatela.ownership import CollectorOwnership, OwnershipSupervisor
 from ragnatela.terminal_dashboard import SCREENS, DashboardReader
 
-R6_PROTOCOL_VERSION = "RAGNATELA_R6_24H_PROTOCOL_V1"
-R6_AUTHORIZATION_SCHEMA = "RAGNATELA_R6_OWNER_AUTHORIZATION_V1"
+R6_PROTOCOL_VERSION_V1 = "RAGNATELA_R6_24H_PROTOCOL_V1"
+R6_PROTOCOL_VERSION = "RAGNATELA_R6_24H_PROTOCOL_V2"
+R6_AUTHORIZATION_SCHEMA_V1 = "RAGNATELA_R6_OWNER_AUTHORIZATION_V1"
+R6_AUTHORIZATION_SCHEMA = "RAGNATELA_R6_OWNER_AUTHORIZATION_V2"
 R6_CHECKPOINT_SCHEMA = "RAGNATELA_R6_PRIVATE_CHECKPOINT_V1"
 R6_LEDGER_SCHEMA = "RAGNATELA_R6_PUBLIC_EXECUTION_LEDGER_V1"
 R6_SMOKE_AUTHORIZATION = "R6_ENGINEERING_SMOKE_AUTHORIZED_BY_TASK"
@@ -100,8 +103,11 @@ class R6EndurancePlan:
         ):
             raise ValueError("candidate_commit must be a lowercase 40-character Git SHA")
         intervals = (
-            self.poll_seconds, self.sample_seconds, self.checkpoint_seconds,
-            self.reader_probe_seconds, self.backup_seconds,
+            self.poll_seconds,
+            self.sample_seconds,
+            self.checkpoint_seconds,
+            self.reader_probe_seconds,
+            self.backup_seconds,
         )
         if min(intervals) <= 0:
             raise ValueError("all R6 intervals must be positive")
@@ -169,6 +175,7 @@ def validate_owner_authorization(
     plan: R6EndurancePlan,
     config: ObservatoryConfig,
     provider_ids: tuple[str, ...],
+    evidence_root: Path,
     environment: Mapping[str, str] | None = None,
 ) -> str | None:
     """Validate every separately required owner decision and return its SHA-256."""
@@ -187,6 +194,7 @@ def validate_owner_authorization(
         "source_configuration": list(R6_SOURCE_CONFIGURATION),
         "provider_ids": list(plan.expected_provider_ids),
         "state_root_identity": state_root_identity(config.state_root),
+        "private_evidence_root_identity": state_root_identity(evidence_root),
         "maximum_duration_seconds": R6_FULL_DURATION_SECONDS,
         "credential_source": "WINDOWS_CREDENTIAL_MANAGER",
         "supervision_and_stop": "CHECKPOINTED_LOOPBACK_SUPERVISION_AND_STOP_FILE",
@@ -195,6 +203,7 @@ def validate_owner_authorization(
         "expenditure_ceiling_usd": "0",
         "execution_environment": "WINDOWS",
         "trading_execution_authorization": "NONE",
+        "ownership_safety": "SQLITE_GENERATION_FENCING_AND_BOUNDED_HEARTBEAT_V2",
     }
     mismatches = [key for key, value in required.items() if receipt.get(key) != value]
     if tuple(provider_ids) != plan.expected_provider_ids:
@@ -275,9 +284,12 @@ def _counts(store: ObservatoryStore) -> dict[str, int]:
 
 
 def _cursor_manifest(store: ObservatoryStore) -> list[dict[str, Any]]:
-    return [dict(row) for row in store.connection.execute(
-        "SELECT provider,stream,cursor,updated_at FROM provider_cursors ORDER BY provider,stream"
-    )]
+    return [
+        dict(row)
+        for row in store.connection.execute(
+            "SELECT provider,stream,cursor,updated_at FROM provider_cursors ORDER BY provider,stream"
+        )
+    ]
 
 
 def _api_request(port: int, token: str | None, path: str, *, method: str = "GET") -> tuple[int, float, int]:
@@ -294,32 +306,55 @@ def _api_request(port: int, token: str | None, path: str, *, method: str = "GET"
 
 
 def _probe_readers(
-    database: Path, port: int, token: str, lease_path: Path,
+    database: Path,
+    port: int,
+    token: str,
+    lease_path: Path,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    lease_before = lease_path.read_bytes()
+    lease_before = json.loads(lease_path.read_text(encoding="utf-8"))
 
     def get(path: str) -> dict[str, Any]:
         status, latency, response_bytes = _api_request(port, token, path)
-        return {"path": path, "method": "GET", "status": status,
-                "latency_ms": round(latency, 6), "response_bytes": response_bytes}
+        return {
+            "path": path,
+            "method": "GET",
+            "status": status,
+            "latency_ms": round(latency, 6),
+            "response_bytes": response_bytes,
+        }
 
     with ThreadPoolExecutor(max_workers=5, thread_name_prefix="ragnatela-r6-api-probe") as executor:
         api_rows = list(executor.map(get, API_PATHS))
     unauthorized, latency, response_bytes = _api_request(port, None, "/v1/assets")
-    api_rows.append({"path": "/v1/assets", "method": "GET_UNAUTHENTICATED", "status": unauthorized,
-                     "latency_ms": round(latency, 6), "response_bytes": response_bytes})
-    read_only, latency, response_bytes = _api_request(
-        port, token, "/v1/intelligence/latest", method="POST"
+    api_rows.append(
+        {
+            "path": "/v1/assets",
+            "method": "GET_UNAUTHENTICATED",
+            "status": unauthorized,
+            "latency_ms": round(latency, 6),
+            "response_bytes": response_bytes,
+        }
     )
-    api_rows.append({"path": "/v1/intelligence/latest", "method": "POST", "status": read_only,
-                     "latency_ms": round(latency, 6), "response_bytes": response_bytes})
+    read_only, latency, response_bytes = _api_request(port, token, "/v1/intelligence/latest", method="POST")
+    api_rows.append(
+        {
+            "path": "/v1/intelligence/latest",
+            "method": "POST",
+            "status": read_only,
+            "latency_ms": round(latency, 6),
+            "response_bytes": response_bytes,
+        }
+    )
     reader = DashboardReader(database)
     snapshots = [reader.snapshot(screen) for screen in SCREENS]
-    lease_after = lease_path.read_bytes()
+    lease_after = json.loads(lease_path.read_text(encoding="utf-8"))
+    identity_fields = ("owner_id", "token_hash", "generation", "authority")
     return api_rows, {
         "screen_count": len(snapshots),
         "screen_names": [row["screen"] for row in snapshots],
-        "database_lease_unchanged": lease_before == lease_after,
+        "database_lease_unchanged": all(
+            lease_before.get(field) == lease_after.get(field) for field in identity_fields
+        ),
     }
 
 
@@ -345,8 +380,10 @@ def _backup_restore(store: ObservatoryStore, evidence_root: Path, label: str) ->
         )["deterministic_fingerprint"]
         integrity = restored_store.integrity_check()
     passed = (
-        integrity == "ok" and source_counts == restored_counts
-        and source_cursors == restored_cursors and source_snapshot == restored_snapshot
+        integrity == "ok"
+        and source_counts == restored_counts
+        and source_cursors == restored_cursors
+        and source_snapshot == restored_snapshot
     )
     return {
         "pass": passed,
@@ -401,12 +438,14 @@ def run_r6_qualification(
     provider_ids = tuple(provider.provider_id for provider in providers)
     fingerprint = plan.fingerprint(config, provider_ids)
     receipt_sha256 = validate_owner_authorization(
-        plan=plan, config=config, provider_ids=provider_ids, environment=environment
+        plan=plan,
+        config=config,
+        provider_ids=provider_ids,
+        evidence_root=evidence_root,
+        environment=environment,
     )
     runtime_environment = os.environ if environment is None else environment
-    credential_source = runtime_environment.get(
-        "RAGNATELA_OANDA_CREDENTIAL_SOURCE", "NOT_CONFIGURED"
-    )
+    credential_source = runtime_environment.get("RAGNATELA_OANDA_CREDENTIAL_SOURCE", "NOT_CONFIGURED")
     paths = _checkpoint_paths(evidence_root)
     started_now = clock().astimezone(UTC)
     checkpoint: dict[str, Any]
@@ -452,8 +491,15 @@ def run_r6_qualification(
     administrative_stop = False
     completed = False
     api_token = secrets.token_urlsafe(32)
-    service = CollectorService(config, providers, processor=LiveRelationshipProcessor(), clock=clock, sleeper=sleeper)
-    lease = ProcessLease(config.lease_path, stale_seconds=config.lease_stale_seconds, clock=clock)
+    service = CollectorService(
+        config, providers, processor=LiveRelationshipProcessor(), clock=clock, sleeper=sleeper
+    )
+    ownership = CollectorOwnership(
+        config.database_path,
+        config.lease_path,
+        stale_seconds=config.lease_stale_seconds,
+        clock=clock,
+    )
     server = None
     thread = None
 
@@ -511,11 +557,23 @@ def run_r6_qualification(
         _write_csv(paths["terminal"], terminal_rows, ("sampled_at", "screen_count"))
 
     try:
-        with lease, ObservatoryStore(config.database_path) as store:
+        with (
+            ownership,
+            ObservatoryStore.open_collector(
+                config.database_path,
+                ownership.fence,
+                clock=clock,  # type: ignore[arg-type]
+            ) as store,
+            OwnershipSupervisor(ownership, interval_seconds=config.heartbeat_seconds) as supervisor,
+        ):
+            if ownership.fence is None:
+                raise RuntimeError("R6 ownership acquisition returned no fence")
+            service._ownership_supervisor = supervisor
             segment_initial_counts = _counts(store)
             initial_counts = original_initial_counts or segment_initial_counts
             server = make_server(
-                "127.0.0.1", plan.api_port,
+                "127.0.0.1",
+                plan.api_port,
                 create_app(database_path=config.database_path, api_token=api_token),
                 handler_class=_QuietHandler,
             )
@@ -529,6 +587,7 @@ def run_r6_qualification(
             next_reader = now_mono
             next_backup = now_mono + plan.backup_seconds
             while True:
+                supervisor.renew_if_due()
                 elapsed = current_elapsed()
                 if elapsed >= plan.duration_seconds or clock().astimezone(UTC) >= deadline:
                     completed = True
@@ -541,9 +600,13 @@ def run_r6_qualification(
                 if now_mono >= next_cycle:
                     service.run_once(store, as_of=clock())
                     expenditure = sum(
-                        (Decimal(str(row[0])) for row in store.connection.execute(
-                            "SELECT estimated_expenditure_usd FROM provider_requests"
-                        )), Decimal(0),
+                        (
+                            Decimal(str(row[0]))
+                            for row in store.connection.execute(
+                                "SELECT estimated_expenditure_usd FROM provider_requests"
+                            )
+                        ),
+                        Decimal(0),
                     )
                     if expenditure > plan.expenditure_ceiling_usd:
                         raise RuntimeError("zero expenditure ceiling exceeded")
@@ -552,28 +615,46 @@ def run_r6_qualification(
                     sampled_at = clock()
                     metrics = resource_metrics(config, store=store)
                     metrics["cpu_utilization_percent"] = (
-                        None if not resources else round(
-                            max(0.0, float(metrics["process_cpu_seconds"])
-                                - float(resources[-1]["process_cpu_seconds"]))
-                            / max(0.000001, float(metrics["process_lifetime_seconds"])
-                                  - float(resources[-1]["process_lifetime_seconds"])) * 100,
+                        None
+                        if not resources
+                        else round(
+                            max(
+                                0.0,
+                                float(metrics["process_cpu_seconds"])
+                                - float(resources[-1]["process_cpu_seconds"]),
+                            )
+                            / max(
+                                0.000001,
+                                float(metrics["process_lifetime_seconds"])
+                                - float(resources[-1]["process_lifetime_seconds"]),
+                            )
+                            * 100,
                             6,
                         )
                     )
-                    resources.append({"sampled_at": iso(sampled_at),
-                                      "elapsed_seconds": round(elapsed, 6), **metrics})
+                    resources.append(
+                        {"sampled_at": iso(sampled_at), "elapsed_seconds": round(elapsed, 6), **metrics}
+                    )
                     alerts = evaluate_operational_health(
-                        store, now=sampled_at, database_path=config.database_path,
+                        store,
+                        now=sampled_at,
+                        database_path=config.database_path,
                         cursor_stale_seconds=28_800,
                     )
                     persist_alerts(store, alerts)
                     health = classify_operational_health(
-                        store, now=sampled_at,
+                        store,
+                        now=sampled_at,
                         heartbeat_stale_seconds=max(120, int(plan.poll_seconds * 2)),
                     )
-                    health_rows.append({"sampled_at": iso(sampled_at),
-                                        "elapsed_seconds": round(elapsed, 6),
-                                        "status": health["status"], "alert_count": len(alerts)})
+                    health_rows.append(
+                        {
+                            "sampled_at": iso(sampled_at),
+                            "elapsed_seconds": round(elapsed, 6),
+                            "status": health["status"],
+                            "alert_count": len(alerts),
+                        }
+                    )
                     next_sample += plan.sample_seconds
                 if now_mono >= next_reader:
                     sampled_at = iso(clock())
@@ -584,7 +665,9 @@ def run_r6_qualification(
                     terminal_rows.append({"sampled_at": sampled_at, **terminal})
                     next_reader += plan.reader_probe_seconds
                 if now_mono >= next_backup:
-                    backups.append(_backup_restore(store, evidence_root, f"segment-{segment_count}-{len(backups)+1}"))
+                    backups.append(
+                        _backup_restore(store, evidence_root, f"segment-{segment_count}-{len(backups) + 1}")
+                    )
                     next_backup += plan.backup_seconds
                 if now_mono >= next_checkpoint:
                     persist("RUNNING", store)
@@ -592,11 +675,31 @@ def run_r6_qualification(
                 nearest = min(next_cycle, next_sample, next_checkpoint, next_reader, next_backup)
                 sleeper(max(0.0, min(0.25, nearest - monotonic())))
             timeline.append({"state": "STOP_REQUESTED", "at": iso(clock())})
+            supervisor.assert_healthy()
+            store.heartbeat(
+                service_id=service.service_id,
+                process_id=os.getpid(),
+                started_at=service.started_at,
+                heartbeat_at=clock(),
+                state="STOP_REQUESTED",
+                metrics=resource_metrics(config, store=store),
+            )
             final_backup = _backup_restore(store, evidence_root, f"segment-{segment_count}-final")
             backups.append(final_backup)
+            timeline.append({"state": "FINAL_CHECKPOINT", "at": iso(clock())})
+            store.heartbeat(
+                service_id=service.service_id,
+                process_id=os.getpid(),
+                started_at=service.started_at,
+                heartbeat_at=clock(),
+                state="FINAL_CHECKPOINT",
+                metrics=resource_metrics(config, store=store),
+            )
             final_counts = _counts(store)
             source_rows = _source_coverage(store, started_at)
-            _write_csv(paths["sources"], source_rows, ("source", "instrument", "timeframe", "accepted_records"))
+            _write_csv(
+                paths["sources"], source_rows, ("source", "instrument", "timeframe", "accepted_records")
+            )
             integrity = store.integrity_check()
             api_latencies = [float(row["latency_ms"]) for row in api_rows]
             api_distribution = _distribution(api_latencies)
@@ -608,16 +711,19 @@ def run_r6_qualification(
             )
             missing_providers = sorted(set(plan.expected_provider_ids) - set(provider_ids))
             request_providers = {
-                str(row[0]) for row in store.connection.execute(
+                str(row[0])
+                for row in store.connection.execute(
                     "SELECT DISTINCT provider FROM provider_requests WHERE started_at>=?",
                     (iso(started_at),),
                 )
             }
             source_request_coverage = set(plan.expected_provider_ids).issubset(request_providers)
-            unexpected_provider_failures = int(store.connection.execute(
-                "SELECT COUNT(*) FROM collection_runs WHERE started_at>=? AND status='FAILED'",
-                (iso(started_at),),
-            ).fetchone()[0])
+            unexpected_provider_failures = int(
+                store.connection.execute(
+                    "SELECT COUNT(*) FROM collection_runs WHERE started_at>=? AND status='FAILED'",
+                    (iso(started_at),),
+                ).fetchone()[0]
+            )
             gates = {
                 "full_duration_completed": completed,
                 "no_administrative_stop": not administrative_stop,
@@ -625,9 +731,9 @@ def run_r6_qualification(
                 "sqlite_integrity": integrity == "ok",
                 "backup_restore": bool(backups) and all(row["pass"] for row in backups),
                 "api_authenticated_read_only": bool(api_rows) and expected_statuses,
-                "terminal_independence": bool(terminal_rows) and all(
-                    int(row["screen_count"]) == len(SCREENS)
-                    and bool(row["database_lease_unchanged"])
+                "terminal_independence": bool(terminal_rows)
+                and all(
+                    int(row["screen_count"]) == len(SCREENS) and bool(row["database_lease_unchanged"])
                     for row in terminal_rows
                 ),
                 "source_request_coverage": plan.mode == "SMOKE" or source_request_coverage,
@@ -642,10 +748,22 @@ def run_r6_qualification(
             }
             passed = all(gates.values())
             classification = (
-                "R6_24H_ENDURANCE_PASS" if plan.mode == "24H" and passed
-                else "R6_ENGINEERING_SMOKE_PASS" if plan.mode == "SMOKE" and passed
-                else "R6_24H_ENDURANCE_PARTIAL" if plan.mode == "24H" and elapsed > 0
+                "R6_24H_ENDURANCE_PASS"
+                if plan.mode == "24H" and passed
+                else "R6_ENGINEERING_SMOKE_PASS"
+                if plan.mode == "SMOKE" and passed
+                else "R6_24H_ENDURANCE_PARTIAL"
+                if plan.mode == "24H" and elapsed > 0
                 else "R6_ENGINEERING_SMOKE_PARTIAL"
+            )
+            supervisor.assert_healthy()
+            store.heartbeat(
+                service_id=service.service_id,
+                process_id=os.getpid(),
+                started_at=service.started_at,
+                heartbeat_at=clock(),
+                state="STOPPED",
+                metrics=resource_metrics(config, store=store),
             )
             timeline.append({"state": "STOPPED", "at": iso(clock())})
             summary = {
@@ -663,19 +781,25 @@ def run_r6_qualification(
                 "initial_counts": initial_counts,
                 "final_counts": final_counts,
                 "provider_requests": final_counts["provider_requests"] - initial_counts["provider_requests"],
-                "authentic_observations_received": int(store.connection.execute(
-                    "SELECT COALESCE(SUM(record_count),0) FROM provider_requests WHERE started_at>=?",
-                    (iso(started_at),),
-                ).fetchone()[0]),
+                "authentic_observations_received": int(
+                    store.connection.execute(
+                        "SELECT COALESCE(SUM(record_count),0) FROM provider_requests WHERE started_at>=?",
+                        (iso(started_at),),
+                    ).fetchone()[0]
+                ),
                 "new_observations_persisted": final_counts["observations"] - initial_counts["observations"],
-                "duplicates_prevented": int(store.connection.execute(
-                    "SELECT COALESCE(SUM(duplicate_count),0) FROM collection_runs WHERE started_at>=?",
-                    (iso(started_at),),
-                ).fetchone()[0]),
+                "duplicates_prevented": int(
+                    store.connection.execute(
+                        "SELECT COALESCE(SUM(duplicate_count),0) FROM collection_runs WHERE started_at>=?",
+                        (iso(started_at),),
+                    ).fetchone()[0]
+                ),
                 "new_gaps": final_counts["data_gaps"] - initial_counts["data_gaps"],
-                "open_gaps_at_finish": int(store.connection.execute(
-                    "SELECT COUNT(*) FROM data_gaps WHERE ended_at IS NULL"
-                ).fetchone()[0]),
+                "open_gaps_at_finish": int(
+                    store.connection.execute(
+                        "SELECT COUNT(*) FROM data_gaps WHERE ended_at IS NULL"
+                    ).fetchone()[0]
+                ),
                 "unexpected_provider_failures": unexpected_provider_failures,
                 "source_request_coverage": source_request_coverage,
                 "sqlite_integrity": integrity,
@@ -688,7 +812,8 @@ def run_r6_qualification(
                 "maximum_wal_bytes": max((int(row["wal_bytes"]) for row in resources), default=None),
                 "database_growth_bytes": (
                     int(resources[-1]["database_bytes"]) - int(resources[0]["database_bytes"])
-                    if len(resources) >= 2 else 0
+                    if len(resources) >= 2
+                    else 0
                 ),
                 "backup_restore": backups,
                 "gates": gates,
@@ -704,6 +829,7 @@ def run_r6_qualification(
             _atomic_json(paths["private"], checkpoint)
             return summary
     finally:
+        service._ownership_supervisor = None
         del api_token
         if server is not None:
             server.shutdown()
@@ -714,9 +840,11 @@ def run_r6_qualification(
 
 __all__ = [
     "R6_AUTHORIZATION_SCHEMA",
+    "R6_AUTHORIZATION_SCHEMA_V1",
     "R6_FULL_DURATION_SECONDS",
     "R6_MAX_SMOKE_SECONDS",
     "R6_PROTOCOL_VERSION",
+    "R6_PROTOCOL_VERSION_V1",
     "R6_SMOKE_AUTHORIZATION",
     "R6_SOURCE_CONFIGURATION",
     "R6EndurancePlan",
