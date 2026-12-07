@@ -78,7 +78,8 @@ _PROCESS_CAPABLE_NAMES = frozenset(
 )
 _TOKEN = re.compile(r'"(?:\\.|[^"\\])*"|\S+')
 _PS_COLLECTOR = re.compile(
-    r"(?i)(?:^|[;&|]\s*|\b(?:start-process|&|call)\s+|-(?:command|c)\s+)"
+    r"(?i)(?:^|[;&|]\s*|\b(?:start-process|call)\s+|"
+    r"-(?:command|c)\s+[\"']?\s*&?\s*)"
     r"(?:[\"']?[^\s\"']*[\\/])?ragnatela(?:\.exe)?[\"']?\s+"
     r"(?P<command>observatory-run|endurance-run|qualification-run|r6-qualification-run|"
     r"r6-5-[12]-live-ab-run)(?=\s|$)"

@@ -134,7 +134,8 @@ def test_exact_powershell_parent_launch_is_validated_as_helper(tmp_path: Path) -
 def test_powershell_child_executing_genuine_collector_is_blocked(tmp_path: Path) -> None:
     helper = record(
         POWERSHELL_PID,
-        f"powershell.exe -Command ragnatela.exe observatory-run --state-root {tmp_path}",
+        f"powershell.exe -Command \"& 'C:\\venv\\Scripts\\ragnatela.exe' "
+        f'observatory-run --state-root {tmp_path}"',
         parent=PYTHON_PID,
         name="powershell.exe",
         executable=r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
