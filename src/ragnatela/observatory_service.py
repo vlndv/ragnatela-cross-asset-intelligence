@@ -313,6 +313,9 @@ class CollectorService:
         failure: Exception | None = None
         for attempt in range(self.config.reconnect_attempts + 1):
             try:
+                begin_attempt = getattr(provider, "begin_collection_attempt", None)
+                if callable(begin_attempt):
+                    begin_attempt(run_id=run_id, attempt_number=attempt)
                 batch = provider.collect(cursor=cursor, as_of=as_of, run_id=run_id)
                 validation_time = max(as_of, self.clock())
                 records = validate_batch(batch, as_of=validation_time)
@@ -423,8 +426,8 @@ class CollectorService:
                 pass
         try:
             with ExitStack() as resources:
-                resources.enter_context(ownership)
                 self.config.stop_path.unlink(missing_ok=True)
+                resources.enter_context(ownership)
                 if ownership.fence is None:
                     raise RuntimeError("collector ownership acquisition returned no fence")
                 store = resources.enter_context(

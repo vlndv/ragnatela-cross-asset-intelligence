@@ -96,6 +96,8 @@ class ReadOnlyHttpsTransport:
     _ledger: list[dict[str, Any]] = field(default_factory=list, init=False, repr=False)
     _ledger_lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
     _request_chain_id: str | None = field(default=None, init=False, repr=False)
+    _per_request_generation: int = field(default=0, init=False, repr=False)
+    _generation_lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
 
     def _new_connection(self) -> http.client.HTTPSConnection:
         if self.connection_factory is not None:
@@ -139,6 +141,7 @@ class ReadOnlyHttpsTransport:
             "connection_reused": False,
             "connection_generation": None,
             "connection_recreated": False,
+            "connection_state": "NEW_PER_REQUEST",
             "transport_timeout_seconds": self.timeout_seconds,
         }
         if self._request_chain_id is not None:
@@ -149,6 +152,9 @@ class ReadOnlyHttpsTransport:
         if instrument is not None:
             details["instrument"] = instrument
         try:
+            with self._generation_lock:
+                self._per_request_generation += 1
+                details["connection_generation"] = self._per_request_generation
             connection = self._new_connection()
             try:
                 connection.request("GET", target, headers=headers)
@@ -181,6 +187,7 @@ class ReadOnlyHttpsTransport:
                 outcome = "SUCCESS"
             finally:
                 connection.close()
+                details["connection_state"] = "CLOSED_AFTER_REQUEST"
         except TimeoutError as exc:
             details.update({"error_type": type(exc).__name__, "failure_class": "CLIENT_TIMEOUT"})
             raise ReadOnlyTransportError("provider request failed") from exc
@@ -256,6 +263,9 @@ class PersistentReadOnlyHttpsTransport(ReadOnlyHttpsTransport):
     _state: PersistentConnectionState = field(default=PersistentConnectionState.NEW, init=False, repr=False)
     _pending_recreation_reason: str | None = field(default=None, init=False, repr=False)
     _connection_lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
+    _connected_monotonic: float | None = field(default=None, init=False, repr=False)
+    _last_completed_monotonic: float | None = field(default=None, init=False, repr=False)
+    _requests_on_connection: int = field(default=0, init=False, repr=False)
 
     @property
     def connection_generation(self) -> int:
@@ -268,6 +278,9 @@ class PersistentReadOnlyHttpsTransport(ReadOnlyHttpsTransport):
     def _invalidate(self, reason: str) -> None:
         connection = self._connection
         self._connection = None
+        self._connected_monotonic = None
+        self._last_completed_monotonic = None
+        self._requests_on_connection = 0
         if connection is not None:
             try:
                 connection.close()
@@ -302,6 +315,9 @@ class PersistentReadOnlyHttpsTransport(ReadOnlyHttpsTransport):
         )
         self._connection = connection
         self._connection_generation += 1
+        self._connected_monotonic = time.perf_counter()
+        self._last_completed_monotonic = None
+        self._requests_on_connection = 0
         self._state = PersistentConnectionState.READY
         details["connection_recreated"] = recreation_reason is not None
         if recreation_reason is not None:
@@ -337,6 +353,7 @@ class PersistentReadOnlyHttpsTransport(ReadOnlyHttpsTransport):
             "connection_reused": False,
             "connection_generation": self._connection_generation or None,
             "connection_recreated": False,
+            "connection_state": self._state.value,
             "transport_timeout_seconds": self.timeout_seconds,
         }
         if self._request_chain_id is not None:
@@ -352,6 +369,16 @@ class PersistentReadOnlyHttpsTransport(ReadOnlyHttpsTransport):
                     connection, reused = self._establish(details)
                     details["connection_reused"] = reused
                     details["connection_generation"] = self._connection_generation
+                    request_started = time.perf_counter()
+                    if self._connected_monotonic is not None:
+                        details["connection_age_ms"] = round(
+                            max(0.0, (request_started - self._connected_monotonic) * 1000), 6
+                        )
+                    if self._last_completed_monotonic is not None:
+                        details["connection_idle_duration_ms"] = round(
+                            max(0.0, (request_started - self._last_completed_monotonic) * 1000), 6
+                        )
+                    details["requests_on_connection_before"] = self._requests_on_connection
                     self._state = PersistentConnectionState.IN_REQUEST
                     connection.request("GET", target, headers=headers)
                     response = connection.getresponse()
@@ -396,6 +423,9 @@ class PersistentReadOnlyHttpsTransport(ReadOnlyHttpsTransport):
                         raise ReadOnlyTransportError("response exceeded bounded byte budget")
                     if content_length is not None and len(payload) != content_length:
                         raise http.client.IncompleteRead(payload, max(0, content_length - len(payload)))
+                    self._requests_on_connection += 1
+                    self._last_completed_monotonic = time.perf_counter()
+                    details["requests_on_connection_after"] = self._requests_on_connection
                     server_close = connection_header is not None and connection_header.lower() == "close"
                     server_close = server_close or bool(getattr(response, "will_close", False))
                     details["server_directed_close"] = server_close
@@ -425,6 +455,7 @@ class PersistentReadOnlyHttpsTransport(ReadOnlyHttpsTransport):
                     raise ReadOnlyTransportError("provider request failed") from exc
         finally:
             finished = datetime.now(UTC)
+            details["connection_state"] = self._state.value
             details["request_duration_ms"] = round(
                 max(0.0, (time.perf_counter() - started_monotonic) * 1000), 6
             )
@@ -463,6 +494,9 @@ class PersistentReadOnlyHttpsTransport(ReadOnlyHttpsTransport):
             connection = self._connection
             self._connection = None
             self._pending_recreation_reason = None
+            self._connected_monotonic = None
+            self._last_completed_monotonic = None
+            self._requests_on_connection = 0
             self._state = PersistentConnectionState.CLOSED
             if connection is not None:
                 try:
@@ -619,6 +653,11 @@ class OandaPracticeCandlesProvider:
             source_status="CLOSED" if closed else ("AVAILABLE" if "AVAILABLE" in statuses else "UNAVAILABLE"),
             gap_reason="MARKET_CLOSED" if closed else None,
         )
+
+    def begin_collection_attempt(self, *, run_id: str, attempt_number: int) -> None:
+        begin_attempt = getattr(self.transport, "begin_collection_attempt", None)
+        if callable(begin_attempt):
+            begin_attempt(run_id=run_id, attempt_number=attempt_number)
 
     def drain_request_ledger(self) -> tuple[dict[str, Any], ...]:
         return self.transport.drain_request_ledger()
