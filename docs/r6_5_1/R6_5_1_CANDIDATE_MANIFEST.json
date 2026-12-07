@@ -1,0 +1,11 @@
+{
+  "candidate": "9a627f70a2a97c1f82222978167b2e8bf8aab0d3",
+  "tree": "39fc99d88bdeff95b12fceb72b2f74f25ca56ce3",
+  "files": {
+    "src/ragnatela/cli.py": "e09ee114464a0335f43eda233e09c236f422be30b7c889f3c3238aa77dc07ade",
+    "src/ragnatela/r6_5_1_runner.py": "3f86c030f89bbfa5368f1504b39520cea7a89faf7c6223f2a2ac4a26c43f4836",
+    "tests/test_r6_5_1_runner.py": "1e5989e66232a1c2afa7769c9e625886025d752c1e7a4261c448fe8b9f298a3d"
+  },
+  "dependency_changes": [],
+  "protected_r6_2_classification": "R6_24H_ENDURANCE_PARTIAL"
+}
