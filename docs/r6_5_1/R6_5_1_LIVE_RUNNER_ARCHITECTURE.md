@@ -14,4 +14,3 @@ The CLI delegates to `run_live_ab` in `src/ragnatela/r6_5_1_runner.py`. The exec
 10. Close both transports, release ownership, verify SQLite, and hash final evidence.
 
 The runner reuses the existing `CollectorService`, `OandaPracticeCandlesProvider`, `BudgetedABTransport`, persistent/per-request transports, `CollectorOwnership`, `OwnershipSupervisor`, and fenced `ObservatoryStore`. It introduces no background network worker and no transport-level replay.
-

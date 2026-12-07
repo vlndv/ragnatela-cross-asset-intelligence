@@ -7,4 +7,3 @@ The missing receipt-gated command was implemented and qualified offline. The exe
 The deterministic end-to-end fixture executed 60 arms and 120 synthetic GETs across both policies, then persisted `STOPPED`, released ownership and returned SQLite integrity `ok`. Same-run recovery restores the durable GET ledger and original deadline and never replays an arm left `IN_PROGRESS`.
 
 No live OANDA request was sent, no real credential was read, no expenditure occurred and no production policy was activated. Live execution remains prohibited until the owner supplies a separate `RAGNATELA_R6_5_1_OWNER_AUTHORIZATION_V1` receipt with a real UTC approval timestamp.
-

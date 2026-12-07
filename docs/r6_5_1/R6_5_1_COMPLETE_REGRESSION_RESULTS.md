@@ -17,4 +17,3 @@
 | detect-secrets changed paths | zero findings |
 
 The sole skip is the established 120-second real-time lease test. No expected numerical fingerprint was changed. Two earlier diagnostic invocations used an unsuitable pytest base directory (inside the repository or an inaccessible shared temp folder); their failures were environmental, retained as diagnostics, and replaced by the successful authoritative runs above.
-
