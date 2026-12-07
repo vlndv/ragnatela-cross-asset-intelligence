@@ -83,6 +83,23 @@ def test_pending_receipt_is_non_authorizing_and_contains_exact_schema(tmp_path: 
         )
 
 
+def test_v2_authorization_receipt_cannot_authorize_v3_candidate(tmp_path: Path) -> None:
+    state, evidence = tmp_path / "state", tmp_path / "evidence"
+    receipt = authorized_receipt(state, evidence)
+    receipt["schema"] = "RAGNATELA_R6_5_1_OWNER_AUTHORIZATION_V1"
+    receipt["protocol_identity"] = "RAGNATELA_R6_5_1_LIVE_TRANSPORT_AB_V2"
+    receipt["approved_timestamp"] = "2026-12-07T16:26:17.1982942Z"
+    with pytest.raises(PermissionError, match="mismatch"):
+        validate_authorization(
+            receipt,
+            protocol=protocol(),
+            run_id=RUN_ID,
+            state_root=state,
+            evidence_root=evidence,
+            now=T0,
+        )
+
+
 @pytest.mark.parametrize(
     ("field", "value"),
     [
@@ -150,7 +167,7 @@ def test_preflight_fails_closed_before_candidate_or_credential_work(tmp_path: Pa
             now=T0,
             candidate_verifier=lambda *_: calls.append("candidate"),
             clock_probe=lambda: ClockEvidence(True, 0.1, "TEST"),
-            conflict_probe=lambda _: (),
+            conflict_probe=lambda *_: (),
         )
     assert calls == []
     assert not state.exists()
@@ -180,7 +197,7 @@ def test_preflight_rejects_clock_and_process_conflicts(
             now=T0,
             candidate_verifier=lambda *_: None,
             clock_probe=lambda: clock,
-            conflict_probe=lambda _: conflicts,
+            conflict_probe=lambda *_: conflicts,
         )
 
 
@@ -199,7 +216,7 @@ def test_preflight_rejects_stale_root_and_existing_lease(tmp_path: Path) -> None
             now=T0,
             candidate_verifier=lambda *_: None,
             clock_probe=lambda: ClockEvidence(True, 0.1, "TEST"),
-            conflict_probe=lambda _: (),
+            conflict_probe=lambda *_: (),
         )
 
 
@@ -333,13 +350,13 @@ def test_end_to_end_runner_invokes_both_policies_and_stops_cleanly(tmp_path: Pat
         monotonic=fake_time.monotonic,
         sleeper=fake_time.sleep,
         clock_probe=lambda: ClockEvidence(True, 0.01, "SYNTHETIC"),
-        conflict_probe=lambda _: (),
+        conflict_probe=lambda *_: (),
         candidate_verifier=lambda *_: None,
         credential_loader=load_credential,
         provider_factory=factory,
     )
     assert credential_calls == ["loaded"]
-    assert result["classification"] == "R6_5_1_LIVE_AB_MECHANICAL_COMPLETE"
+    assert result["classification"] == "R6_5_2_LIVE_AB_MECHANICAL_COMPLETE"
     assert result["transmitted_gets"] == 120
     assert len(calls) == 120
     assert {call[0] for call in calls} == {R65_CONTROL.value, R65_EXPERIMENTAL.value}
@@ -377,7 +394,7 @@ def test_missing_credential_stops_after_preflight_without_network(tmp_path: Path
             utc_clock=lambda: T0,
             monotonic=lambda: 0.0,
             clock_probe=lambda: ClockEvidence(True, 0.01, "SYNTHETIC"),
-            conflict_probe=lambda _: (),
+            conflict_probe=lambda *_: (),
             candidate_verifier=lambda *_: None,
             credential_loader=lambda: None,
             provider_factory=lambda *_: provider_calls.append("provider"),
@@ -406,7 +423,7 @@ def test_same_run_crash_recovery_restores_budget_and_never_replays_in_progress_a
     evidence.joinpath("checkpoint.json").write_text(
         json.dumps(
             {
-                "schema": "RAGNATELA_R6_5_1_CHECKPOINT_V1",
+                "schema": "RAGNATELA_R6_5_2_CHECKPOINT_V2",
                 "run_id": RUN_ID,
                 "started_at": T0.isoformat(),
                 "immutable_deadline": (T0 + timedelta(seconds=1800)).isoformat(),
@@ -462,7 +479,7 @@ def test_same_run_crash_recovery_restores_budget_and_never_replays_in_progress_a
         monotonic=fake_time.monotonic,
         sleeper=fake_time.sleep,
         clock_probe=lambda: ClockEvidence(True, 0.01, "SYNTHETIC"),
-        conflict_probe=lambda _: (),
+        conflict_probe=lambda *_: (),
         candidate_verifier=lambda *_: None,
         credential_loader=lambda: SecretMaterial(
             CredentialSource.WINDOWS_CREDENTIAL_MANAGER, "synthetic-not-live"
@@ -474,7 +491,7 @@ def test_same_run_crash_recovery_restores_budget_and_never_replays_in_progress_a
     assert len(calls) == 118
     assert result["transmitted_gets"] == 119
     assert result["immutable_deadline"] == (T0 + timedelta(seconds=1800)).isoformat()
-    assert result["classification"] == "R6_5_1_LIVE_AB_INTERRUPTED_OR_FAILED"
+    assert result["classification"] == "R6_5_2_LIVE_AB_INTERRUPTED_OR_FAILED"
 
 
 def test_forbidden_endpoint_is_rejected_before_transport(tmp_path: Path) -> None:

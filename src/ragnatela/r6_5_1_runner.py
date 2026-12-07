@@ -1,4 +1,4 @@
-"""Receipt-gated runner for the bounded R6.5.1 OANDA transport comparison.
+"""Receipt-gated runner for the amended R6.5.2 OANDA transport comparison.
 
 The module is inert on import.  Credential retrieval and provider construction
 occur only after every immutable preflight gate has succeeded.
@@ -38,6 +38,7 @@ from ragnatela.observatory_config import ObservatoryConfig
 from ragnatela.observatory_service import CollectorService, resource_metrics
 from ragnatela.observatory_storage import ObservatoryStore
 from ragnatela.ownership import CollectorOwnership, OwnershipSupervisor
+from ragnatela.process_conflicts import probe_conflicts
 from ragnatela.r6_5_live_ab import (
     R65_ALLOWED_PATHS,
     R65_BLOCK_COUNT,
@@ -68,15 +69,17 @@ from ragnatela.r6_5_live_ab import (
     validate_credential_material,
 )
 
-R651_PROTOCOL_ID = "RAGNATELA_R6_5_1_LIVE_TRANSPORT_AB_V2"
-R651_AUTHORIZATION_SCHEMA = "RAGNATELA_R6_5_1_OWNER_AUTHORIZATION_V1"
+R652_PROTOCOL_ID = "RAGNATELA_R6_5_2_LIVE_TRANSPORT_AB_V3"
+R652_AUTHORIZATION_SCHEMA = "RAGNATELA_R6_5_2_OWNER_AUTHORIZATION_V2"
+R651_PROTOCOL_ID = R652_PROTOCOL_ID  # compatibility import; no V2 receipt is accepted
+R651_AUTHORIZATION_SCHEMA = R652_AUTHORIZATION_SCHEMA
 R651_AUTHORIZATION_PENDING = "PENDING_OWNER_DECISION"
 R651_AUTHORIZATION_GRANTED = "AUTHORIZED"
-R651_STOP_CONDITIONS = "RAGNATELA_R6_5_1_STOP_CONDITIONS_V2"
+R651_STOP_CONDITIONS = "RAGNATELA_R6_5_2_STOP_CONDITIONS_V3"
 R651_RECOVERY_POLICY = "SAME_RUN_RESUME_NO_REPLAY_NO_DEADLINE_EXTENSION"
-R651_SERVICE_ID = "RAGNATELA_R6_5_1_LIVE_AB"
-R651_CHECKPOINT_SCHEMA = "RAGNATELA_R6_5_1_CHECKPOINT_V1"
-R651_RESULT_SCHEMA = "RAGNATELA_R6_5_1_RESULT_V1"
+R651_SERVICE_ID = "RAGNATELA_R6_5_2_LIVE_AB"
+R651_CHECKPOINT_SCHEMA = "RAGNATELA_R6_5_2_CHECKPOINT_V2"
+R651_RESULT_SCHEMA = "RAGNATELA_R6_5_2_RESULT_V2"
 _SHA_PATTERN = re.compile(r"^[0-9a-f]{40}$")
 
 
@@ -160,6 +163,7 @@ class R651Protocol:
             "circuit_reset_seconds": R65_CIRCUIT_RESET_SECONDS,
             "timeout_semantics": "PER_SOCKET_OPERATION_NOT_TOTAL_WALL_CLOCK",
             "credential_gate": "AFTER_COMPLETE_PREFLIGHT_ONLY",
+            "conflict_probe_policy": "EXACT_COMMAND_STATE_ROOT_AND_SQLITE_OWNERSHIP_V3",
             "recovery_policy": R651_RECOVERY_POLICY,
             "expenditure_ceiling_usd": "0",
             "trading_execution_authority": R65_TRADING_AUTHORITY,
@@ -168,6 +172,9 @@ class R651Protocol:
     @property
     def fingerprint(self) -> str:
         return sha256(canonical_json_bytes(self.payload())).hexdigest()
+
+
+R652Protocol = R651Protocol
 
 
 def authorization_draft(
@@ -195,6 +202,7 @@ def authorization_draft(
         "maximum_total_get_attempts": R65_MAX_GET_ATTEMPTS,
         "maximum_retries": R65_MAX_ATTEMPTS_PER_COLLECTION - 1,
         "connection_policy": "BALANCED_SEQUENTIAL_CROSSOVER",
+        "conflict_probe_policy": "EXACT_COMMAND_STATE_ROOT_AND_SQLITE_OWNERSHIP_V3",
         "stop_conditions": R651_STOP_CONDITIONS,
         "recovery_policy": R651_RECOVERY_POLICY,
         "expenditure_ceiling_usd": "0",
@@ -234,9 +242,9 @@ def validate_authorization(
     mismatches = [key for key, value in expected.items() if receipt.get(key) != value]
     _approval_timestamp(receipt.get("approved_timestamp"), now)
     if mismatches:
-        raise AuthorizationError("R6.5.1 owner authorization mismatch: " + ",".join(mismatches))
+        raise AuthorizationError("R6.5.2 owner authorization mismatch: " + ",".join(mismatches))
     if set(receipt) != set(expected) | {"approved_timestamp"}:
-        raise AuthorizationError("R6.5.1 owner authorization contains unknown or missing fields")
+        raise AuthorizationError("R6.5.2 owner authorization contains unknown or missing fields")
     return sha256(canonical_json_bytes(dict(receipt))).hexdigest()
 
 
@@ -251,7 +259,7 @@ class ClockEvidence:
 
 def windows_clock_probe() -> ClockEvidence:
     if os.name != "nt":
-        raise RuntimeError("R6.5.1 live execution requires Windows Time")
+        raise RuntimeError("R6.5.2 live execution requires Windows Time")
     w32tm = Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "System32" / "w32tm.exe"
     status = subprocess.run(
         [str(w32tm), "/query", "/status", "/verbose"],
@@ -318,30 +326,9 @@ def verify_git_candidate(repository_root: Path, protocol: R651Protocol) -> None:
         raise AuthorizationError("executable worktree differs from the authorized candidate")
 
 
-def default_conflict_probe(run_id: str) -> tuple[str, ...]:
-    if os.name != "nt":
-        raise RuntimeError("R6.5.1 live execution requires Windows process inspection")
-    script = (
-        "$p=Get-CimInstance Win32_Process | Where-Object {"
-        f"$_.ProcessId -ne {os.getpid()} -and $_.CommandLine -match 'ragnatela' -and "
-        "$_.CommandLine -match '(observatory-run|qualification-run|live-ab-run)' };"
-        '$p | ForEach-Object { "$($_.ProcessId):$($_.Name)" }'
-    )
-    powershell = (
-        Path(os.environ.get("SYSTEMROOT", r"C:\Windows"))
-        / "System32"
-        / "WindowsPowerShell"
-        / "v1.0"
-        / "powershell.exe"
-    )
-    output = subprocess.run(
-        [str(powershell), "-NoProfile", "-NonInteractive", "-Command", script],
-        check=True,
-        capture_output=True,
-        text=True,
-        timeout=20,
-    ).stdout
-    return tuple(line.strip()[:200] for line in output.splitlines() if line.strip())
+def default_conflict_probe(run_id: str, state_root: Path) -> tuple[str, ...]:
+    """Return only evidence-backed or fail-closed blockers for the exact state root."""
+    return probe_conflicts(run_id, state_root)
 
 
 def _fresh_roots(state_root: Path, evidence_root: Path) -> None:
@@ -374,7 +361,7 @@ def preflight(
     repository_root: Path,
     now: datetime,
     clock_probe: Callable[[], ClockEvidence] = windows_clock_probe,
-    conflict_probe: Callable[[str], Sequence[str]] = default_conflict_probe,
+    conflict_probe: Callable[[str, Path], Sequence[str]] = default_conflict_probe,
     candidate_verifier: Callable[[Path, R651Protocol], None] = verify_git_candidate,
 ) -> PreflightEvidence:
     _fresh_roots(state_root, evidence_root)
@@ -391,7 +378,7 @@ def preflight(
     validate_clock_preflight(
         synchronized=clock.synchronized, absolute_offset_seconds=clock.absolute_offset_seconds
     )
-    conflicts = tuple(conflict_probe(run_id))
+    conflicts = tuple(conflict_probe(run_id, state_root))
     if conflicts:
         raise AuthorizationError("conflicting RAGNATELA collector detected")
     if state_root.joinpath("collector.lease.json").exists():
@@ -418,7 +405,7 @@ def resume_preflight(
     repository_root: Path,
     now: datetime,
     clock_probe: Callable[[], ClockEvidence] = windows_clock_probe,
-    conflict_probe: Callable[[str], Sequence[str]] = default_conflict_probe,
+    conflict_probe: Callable[[str, Path], Sequence[str]] = default_conflict_probe,
     candidate_verifier: Callable[[Path, R651Protocol], None] = verify_git_candidate,
 ) -> tuple[PreflightEvidence, dict[str, Any]]:
     if not state_root.is_dir() or not evidence_root.is_dir():
@@ -440,13 +427,13 @@ def resume_preflight(
     if sha256(canonical_json_bytes(private_receipt)).hexdigest() != receipt_digest:
         raise AuthorizationError("private authorization evidence mismatch")
     if checkpoint.get("state") == "STOPPED":
-        raise AuthorizationError("completed R6.5.1 run cannot be resumed")
+        raise AuthorizationError("completed R6.5.2 run cannot be resumed")
     candidate_verifier(repository_root, protocol)
     clock = clock_probe()
     validate_clock_preflight(
         synchronized=clock.synchronized, absolute_offset_seconds=clock.absolute_offset_seconds
     )
-    if tuple(conflict_probe(run_id)):
+    if tuple(conflict_probe(run_id, state_root)):
         raise AuthorizationError("conflicting RAGNATELA collector detected")
     if (
         state_root.joinpath("collector.lease.json").exists()
@@ -614,7 +601,7 @@ def run_live_ab(
     monotonic: Callable[[], float] = time.monotonic,
     sleeper: Callable[[float], None] = time.sleep,
     clock_probe: Callable[[], ClockEvidence] = windows_clock_probe,
-    conflict_probe: Callable[[str], Sequence[str]] = default_conflict_probe,
+    conflict_probe: Callable[[str, Path], Sequence[str]] = default_conflict_probe,
     candidate_verifier: Callable[[Path, R651Protocol], None] = verify_git_candidate,
     credential_loader: Callable[[], SecretMaterial | None] = load_authorized_oanda_credential,
     provider_factory: ProviderFactory = default_provider_factory,
@@ -624,7 +611,7 @@ def run_live_ab(
 
     for root in (state_root, evidence_root, repository_root, receipt_path):
         if not Path(root).is_absolute():
-            raise ValueError("all R6.5.1 execution paths must be absolute")
+            raise ValueError("all R6.5.2 execution paths must be absolute")
     protocol = R651Protocol(candidate_commit, candidate_tree)
     receipt = _read_json(receipt_path)
     checkpoint_path = evidence_root / "checkpoint.json"
@@ -850,10 +837,10 @@ def run_live_ab(
     result = {
         "schema": R651_RESULT_SCHEMA,
         "classification": (
-            "R6_5_1_LIVE_AB_MECHANICAL_COMPLETE"
+            "R6_5_2_LIVE_AB_MECHANICAL_COMPLETE"
             if len(completed) == len(protocol.schedule())
             and all(row["status"] == "SUCCESS" for row in completed)
-            else "R6_5_1_LIVE_AB_INTERRUPTED_OR_FAILED"
+            else "R6_5_2_LIVE_AB_INTERRUPTED_OR_FAILED"
         ),
         "run_id": run_id,
         "candidate_commit": candidate_commit,
@@ -886,7 +873,7 @@ def run_live_ab(
     _write_json_atomic(
         evidence_root / "evidence-manifest.json",
         {
-            "schema": "RAGNATELA_R6_5_1_EVIDENCE_MANIFEST_V1",
+            "schema": "RAGNATELA_R6_5_2_EVIDENCE_MANIFEST_V2",
             "run_id": run_id,
             "created_at": _iso(utc_clock()),
             "files": {
@@ -925,11 +912,15 @@ def run_from_cli(
 __all__ = [
     "R651_AUTHORIZATION_SCHEMA",
     "R651_PROTOCOL_ID",
+    "R652_AUTHORIZATION_SCHEMA",
+    "R652_PROTOCOL_ID",
     "ClockEvidence",
     "DurableRequestBudget",
     "PreflightEvidence",
     "R651Protocol",
+    "R652Protocol",
     "authorization_draft",
+    "default_conflict_probe",
     "preflight",
     "resume_preflight",
     "run_live_ab",

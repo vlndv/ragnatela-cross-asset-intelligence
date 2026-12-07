@@ -26,7 +26,7 @@ from ragnatela.observatory_storage import ObservatoryStore
 from ragnatela.ownership import CollectorOwnership, OwnershipSupervisor
 from ragnatela.provider_check import check_oanda_read_only
 from ragnatela.provider_registry import configured_providers
-from ragnatela.r6_5_1_runner import run_from_cli as run_r6_5_1_live_ab
+from ragnatela.r6_5_2_runner import run_from_cli as run_r6_5_2_live_ab
 from ragnatela.r6_endurance import (
     R6_FULL_DURATION_SECONDS,
     R6_SMOKE_AUTHORIZATION,
@@ -107,6 +107,17 @@ def parser() -> argparse.ArgumentParser:
     r651.add_argument("--candidate-commit", required=True)
     r651.add_argument("--candidate-tree", required=True)
     r651.add_argument("--resume", action="store_true")
+    r652 = commands.add_parser(
+        "r6-5-2-live-ab-run", help="run the V3 receipt-gated bounded OANDA transport comparison"
+    )
+    r652.add_argument("--run-id", required=True)
+    r652.add_argument("--state-root", required=True)
+    r652.add_argument("--evidence-root", required=True)
+    r652.add_argument("--authorization-receipt", required=True)
+    r652.add_argument("--repository-root", required=True)
+    r652.add_argument("--candidate-commit", required=True)
+    r652.add_argument("--candidate-tree", required=True)
+    r652.add_argument("--resume", action="store_true")
     commands.add_parser("observatory-status")
     commands.add_parser("observatory-stop")
     commands.add_parser("provider-health")
@@ -188,6 +199,7 @@ def main(argv: list[str] | None = None) -> int:
                 "qualification-run",
                 "r6-qualification-run",
                 "r6-5-1-live-ab-run",
+                "r6-5-2-live-ab-run",
             }
             and args.state_root
         ):
@@ -291,14 +303,14 @@ def main(argv: list[str] | None = None) -> int:
                     resume=args.resume,
                 )
             )
-        if args.command == "r6-5-1-live-ab-run":
+        if args.command in {"r6-5-1-live-ab-run", "r6-5-2-live-ab-run"}:
             evidence_root = Path(args.evidence_root)
             receipt = Path(args.authorization_receipt)
             repository_root = Path(args.repository_root)
             if not all(path.is_absolute() for path in (evidence_root, receipt, repository_root)):
-                raise ValueError("R6.5.1 paths must be absolute")
+                raise ValueError("R6.5.2 paths must be absolute")
             return _write(
-                run_r6_5_1_live_ab(
+                run_r6_5_2_live_ab(
                     receipt_path=receipt,
                     run_id=args.run_id,
                     state_root=Path(args.state_root),
