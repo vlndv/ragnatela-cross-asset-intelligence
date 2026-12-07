@@ -265,6 +265,9 @@ class CollectorService:
         for entry in drain():
             request = dict(entry)
             request["retry_count"] = retry_count
+            details = dict(request.get("details") or {})
+            details["attempt_number"] = retry_count
+            request["details"] = details
             if failed and request.get("data_quality") == "PENDING_PARSE":
                 request["data_quality"] = "REJECTED_PARSE"
                 if request.get("outcome") == "SUCCESS":
@@ -273,6 +276,14 @@ class CollectorService:
 
     def request_stop(self) -> None:
         self.stop_event.set()
+
+    def close(self) -> None:
+        """Release provider-owned transports without introducing background shutdown work."""
+        for provider in self.providers:
+            transport = getattr(provider, "transport", None)
+            close = getattr(transport, "close", None)
+            if callable(close):
+                close()
 
     def _gap_id(self, provider: str, started: datetime, reason: str) -> str:
         return sha256(
@@ -493,6 +504,7 @@ class CollectorService:
             raise
         finally:
             self._ownership_supervisor = None
+            self.close()
             for code, handler in previous_handlers.items():
                 signal.signal(code, handler)  # type: ignore[arg-type]
 
