@@ -1,0 +1,22 @@
+{
+  "authorization_schema": "RAGNATELA_R6_5_2_OWNER_AUTHORIZATION_V2",
+  "branch": "research/r6-5-2-conflict-probe-safety",
+  "candidate_commit": "d3d0f11f5bcb4020f13b6e972376f7f1c5c3d920",
+  "candidate_tree": "03518499850f4dfddcee03e0d62e5a31cb695bb4",
+  "credential_access_during_qualification": false,
+  "live_oanda_requests": 0,
+  "numerical_fingerprints": {
+    "python_3_11": "74/74 PASS",
+    "python_3_14": "74/74 PASS"
+  },
+  "original_candidate": "9a627f70a2a97c1f82222978167b2e8bf8aab0d3",
+  "original_tree": "39fc99d88bdeff95b12fceb72b2f74f25ca56ce3",
+  "private_evidence_root": "C:\\Users\\valen\\AppData\\Local\\RAGNATELA\\R6_5_2\\R6-5-2-LIVE-AB-PROPOSED-001\\private-evidence",
+  "private_evidence_root_exists_at_qualification": false,
+  "protocol_fingerprint": "cbcbf76bf78f282a57b091e5e565b9b6b40472cc8a30c683793c3af2f75a2bb2",
+  "protocol_identity": "RAGNATELA_R6_5_2_LIVE_TRANSPORT_AB_V3",
+  "run_id": "R6-5-2-LIVE-AB-PROPOSED-001",
+  "state_root": "C:\\Users\\valen\\AppData\\Local\\RAGNATELA\\R6_5_2\\R6-5-2-LIVE-AB-PROPOSED-001\\state",
+  "state_root_exists_at_qualification": false,
+  "status": "R6_5_2_CONFLICT_PROBE_ENGINEERING_PASS"
+}

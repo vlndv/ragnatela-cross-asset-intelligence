@@ -1,0 +1,18 @@
+{
+  "credential_access": "NONE",
+  "legacy_matches": [
+    {
+      "command_line": "C:\\windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -NonInteractive -Command \"$p=Get-CimInstance Win32_Process | Where-Object {$_.ProcessId -ne 16616 -and $_.CommandLine -match 'ragnatela' -and $_.CommandLine -match '(observatory-run|qualification-run|live-ab-run)' };$p | ForEach-Object { [pscustomobject]@{ProcessId=[int]$_.ProcessId;ParentProcessId=[int]$_.ParentProcessId;CreationTime=if($_.CreationDate){$_.CreationDate.ToUniversalTime().ToString('o')}else{$null};Name=$_.Name;ExecutablePath=$_.ExecutablePath;CommandLine=$_.CommandLine} } | ConvertTo-Json -Compress\"",
+      "creation_time": "2026-12-07T16:53:13.2073280Z",
+      "executable_path": "C:\\windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+      "name": "powershell.exe",
+      "parent_process_id": 16616,
+      "process_id": 6940
+    }
+  ],
+  "network_activity": "NONE",
+  "original_reported_child": "24004:powershell.exe",
+  "python_parent_pid": 8748,
+  "python_runner_pid": 16616,
+  "reproduction": "DETERMINISTIC_OFFLINE"
+}
