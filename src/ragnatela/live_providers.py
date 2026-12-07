@@ -10,6 +10,7 @@ import csv
 import http.client
 import json
 import ssl
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -36,6 +37,18 @@ H15_PACKAGE = "bf17364827e38702b42a58cf8eaa3f78"
 
 class ReadOnlyTransportError(RuntimeError):
     pass
+
+
+def _safe_response_header(value: str | None) -> str | None:
+    """Return a bounded printable response-header value, never request credentials."""
+    if value is None:
+        return None
+    candidate = value.strip()
+    if not candidate or len(candidate) > 200:
+        return None
+    if any(ord(character) < 32 or ord(character) > 126 for character in candidate):
+        return None
+    return candidate
 
 
 def _urlencode(values: Mapping[str, str]) -> str:
@@ -70,11 +83,19 @@ class ReadOnlyHttpsTransport:
         if self.authorization:
             headers["Authorization"] = self.authorization
         started = datetime.now(UTC)
+        started_monotonic = time.perf_counter()
         status: int | None = None
         payload = b""
         outcome = "FAILED"
         rate_limit = "NOT_OBSERVED"
-        details: dict[str, Any] = {}
+        details: dict[str, Any] = {
+            "sanitized_path": path,
+            "connection_policy": "NEW_CONNECTION_PER_REQUEST",
+            "connection_reused": False,
+            "transport_timeout_seconds": self.timeout_seconds,
+        }
+        if "granularity" in query:
+            details["granularity"] = query["granularity"]
         try:
             connection = http.client.HTTPSConnection(
                 self.allowed_host, timeout=self.timeout_seconds, context=ssl.create_default_context(),
@@ -83,22 +104,46 @@ class ReadOnlyHttpsTransport:
                 connection.request("GET", target, headers=headers)
                 response = connection.getresponse()
                 status = int(response.status)
+                get_header = getattr(response, "getheader", None)
+                provider_request_id = _safe_response_header(
+                    (get_header("RequestID") or get_header("X-Request-ID"))
+                    if callable(get_header)
+                    else None
+                )
+                retry_after = _safe_response_header(
+                    get_header("Retry-After") if callable(get_header) else None
+                )
+                if provider_request_id is not None:
+                    details["provider_request_id"] = provider_request_id
+                if retry_after is not None:
+                    details["retry_after"] = retry_after
                 rate_limit = "OBSERVED" if status == 429 else "NOT_OBSERVED"
                 payload = response.read(self.maximum_bytes + 1)
                 if len(payload) > self.maximum_bytes:
+                    details["failure_class"] = "RESPONSE_BYTE_BUDGET"
                     raise ReadOnlyTransportError("response exceeded bounded byte budget")
                 if status >= 400:
+                    details["failure_class"] = (
+                        "UPSTREAM_GATEWAY_HTTP_STATUS" if status in {502, 503, 504} else "HTTP_STATUS"
+                    )
                     raise ReadOnlyTransportError(f"provider returned HTTP {status}")
                 if 300 <= status < 400:
+                    details["failure_class"] = "REDIRECT_REJECTED"
                     raise ReadOnlyTransportError("provider redirect rejected")
                 outcome = "SUCCESS"
             finally:
                 connection.close()
-        except (http.client.HTTPException, TimeoutError, OSError) as exc:
-            details = {"error_type": type(exc).__name__}
+        except TimeoutError as exc:
+            details.update({"error_type": type(exc).__name__, "failure_class": "CLIENT_TIMEOUT"})
+            raise ReadOnlyTransportError("provider request failed") from exc
+        except (http.client.HTTPException, OSError) as exc:
+            details.update({"error_type": type(exc).__name__, "failure_class": "CLIENT_TRANSPORT"})
             raise ReadOnlyTransportError("provider request failed") from exc
         finally:
             finished = datetime.now(UTC)
+            details["request_duration_ms"] = round(
+                max(0.0, (time.perf_counter() - started_monotonic) * 1000), 6
+            )
             identity = {
                 "provider": self.provider, "endpoint_class": endpoint_class,
                 "started_at": iso(started), "finished_at": iso(finished),
