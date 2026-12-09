@@ -20,7 +20,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, ClassVar, Protocol
 
 from ragnatela.canonical import canonical_json_bytes
 from ragnatela.credential_config import (
@@ -39,6 +39,7 @@ from ragnatela.observatory_service import CollectorService, resource_metrics
 from ragnatela.observatory_storage import ObservatoryStore
 from ragnatela.ownership import CollectorOwnership, OwnershipSupervisor
 from ragnatela.process_conflicts import probe_conflicts
+from ragnatela.process_conflicts_v4 import WINDOWS_LAUNCH_POLICY_V4, probe_conflicts_v4
 from ragnatela.r6_5_live_ab import (
     R65_ALLOWED_PATHS,
     R65_BLOCK_COUNT,
@@ -80,6 +81,9 @@ R651_RECOVERY_POLICY = "SAME_RUN_RESUME_NO_REPLAY_NO_DEADLINE_EXTENSION"
 R651_SERVICE_ID = "RAGNATELA_R6_5_2_LIVE_AB"
 R651_CHECKPOINT_SCHEMA = "RAGNATELA_R6_5_2_CHECKPOINT_V2"
 R651_RESULT_SCHEMA = "RAGNATELA_R6_5_2_RESULT_V2"
+R653_PROTOCOL_ID = "RAGNATELA_R6_5_3_LIVE_TRANSPORT_AB_V4"
+R653_AUTHORIZATION_SCHEMA = "RAGNATELA_R6_5_3_OWNER_AUTHORIZATION_V3"
+R651_CONFLICT_POLICY = "EXACT_COMMAND_STATE_ROOT_AND_SQLITE_OWNERSHIP_V3"
 _SHA_PATTERN = re.compile(r"^[0-9a-f]{40}$")
 
 
@@ -113,6 +117,15 @@ def _write_json_atomic(path: Path, value: Mapping[str, Any]) -> None:
 class R651Protocol:
     candidate_commit: str
     candidate_tree: str
+    identity: ClassVar[str] = R651_PROTOCOL_ID
+    authorization_schema: ClassVar[str] = R651_AUTHORIZATION_SCHEMA
+    conflict_policy: ClassVar[str] = R651_CONFLICT_POLICY
+    stop_conditions: ClassVar[str] = R651_STOP_CONDITIONS
+    service_id: ClassVar[str] = R651_SERVICE_ID
+    checkpoint_schema: ClassVar[str] = R651_CHECKPOINT_SCHEMA
+    result_schema: ClassVar[str] = R651_RESULT_SCHEMA
+    manifest_schema: ClassVar[str] = "RAGNATELA_R6_5_2_EVIDENCE_MANIFEST_V2"
+    classification_prefix: ClassVar[str] = "R6_5_2"
 
     def __post_init__(self) -> None:
         if not _SHA_PATTERN.fullmatch(self.candidate_commit) or not _SHA_PATTERN.fullmatch(
@@ -132,7 +145,7 @@ class R651Protocol:
 
     def payload(self) -> dict[str, Any]:
         return {
-            "protocol": R651_PROTOCOL_ID,
+            "protocol": self.identity,
             "candidate_commit": self.candidate_commit,
             "candidate_tree": self.candidate_tree,
             "provider": R65_PROVIDER_ID,
@@ -163,7 +176,7 @@ class R651Protocol:
             "circuit_reset_seconds": R65_CIRCUIT_RESET_SECONDS,
             "timeout_semantics": "PER_SOCKET_OPERATION_NOT_TOTAL_WALL_CLOCK",
             "credential_gate": "AFTER_COMPLETE_PREFLIGHT_ONLY",
-            "conflict_probe_policy": "EXACT_COMMAND_STATE_ROOT_AND_SQLITE_OWNERSHIP_V3",
+            "conflict_probe_policy": self.conflict_policy,
             "recovery_policy": R651_RECOVERY_POLICY,
             "expenditure_ceiling_usd": "0",
             "trading_execution_authority": R65_TRADING_AUTHORITY,
@@ -177,17 +190,30 @@ class R651Protocol:
 R652Protocol = R651Protocol
 
 
+class R653Protocol(R651Protocol):
+    __slots__ = ()
+    identity = R653_PROTOCOL_ID
+    authorization_schema = R653_AUTHORIZATION_SCHEMA
+    conflict_policy = WINDOWS_LAUNCH_POLICY_V4
+    stop_conditions = "RAGNATELA_R6_5_3_STOP_CONDITIONS_V4"
+    service_id = "RAGNATELA_R6_5_3_LIVE_AB"
+    checkpoint_schema = "RAGNATELA_R6_5_3_CHECKPOINT_V3"
+    result_schema = "RAGNATELA_R6_5_3_RESULT_V3"
+    manifest_schema = "RAGNATELA_R6_5_3_EVIDENCE_MANIFEST_V3"
+    classification_prefix = "R6_5_3"
+
+
 def authorization_draft(
     *, protocol: R651Protocol, run_id: str, state_root: Path, evidence_root: Path
 ) -> dict[str, Any]:
     return {
-        "schema": R651_AUTHORIZATION_SCHEMA,
+        "schema": protocol.authorization_schema,
         "decision": R651_AUTHORIZATION_PENDING,
         "approved_timestamp": None,
         "run_id": run_id,
         "candidate_commit_sha": protocol.candidate_commit,
         "candidate_tree_sha": protocol.candidate_tree,
-        "protocol_identity": R651_PROTOCOL_ID,
+        "protocol_identity": protocol.identity,
         "protocol_fingerprint": protocol.fingerprint,
         "state_root_identity": root_identity(state_root),
         "private_evidence_root_identity": root_identity(evidence_root),
@@ -202,8 +228,8 @@ def authorization_draft(
         "maximum_total_get_attempts": R65_MAX_GET_ATTEMPTS,
         "maximum_retries": R65_MAX_ATTEMPTS_PER_COLLECTION - 1,
         "connection_policy": "BALANCED_SEQUENTIAL_CROSSOVER",
-        "conflict_probe_policy": "EXACT_COMMAND_STATE_ROOT_AND_SQLITE_OWNERSHIP_V3",
-        "stop_conditions": R651_STOP_CONDITIONS,
+        "conflict_probe_policy": protocol.conflict_policy,
+        "stop_conditions": protocol.stop_conditions,
         "recovery_policy": R651_RECOVERY_POLICY,
         "expenditure_ceiling_usd": "0",
         "trading_execution_authority": R65_TRADING_AUTHORITY,
@@ -331,6 +357,20 @@ def default_conflict_probe(run_id: str, state_root: Path) -> tuple[str, ...]:
     return probe_conflicts(run_id, state_root)
 
 
+def _check_process_conflicts(
+    protocol: R651Protocol,
+    run_id: str,
+    state_root: Path,
+    probe: Callable[[str, Path], Sequence[str]] | None,
+) -> None:
+    is_v4 = protocol.conflict_policy == WINDOWS_LAUNCH_POLICY_V4
+    selected = probe if probe is not None else (probe_conflicts_v4 if is_v4 else default_conflict_probe)
+    conflicts = tuple(selected(run_id, state_root))
+    if conflicts:
+        prefix = "conflicting RAGNATELA collector detected"
+        raise AuthorizationError(f"{prefix}: {', '.join(conflicts[:10])}" if is_v4 else prefix)
+
+
 def _fresh_roots(state_root: Path, evidence_root: Path) -> None:
     state = state_root.resolve()
     evidence = evidence_root.resolve()
@@ -361,7 +401,7 @@ def preflight(
     repository_root: Path,
     now: datetime,
     clock_probe: Callable[[], ClockEvidence] = windows_clock_probe,
-    conflict_probe: Callable[[str, Path], Sequence[str]] = default_conflict_probe,
+    conflict_probe: Callable[[str, Path], Sequence[str]] | None = None,
     candidate_verifier: Callable[[Path, R651Protocol], None] = verify_git_candidate,
 ) -> PreflightEvidence:
     _fresh_roots(state_root, evidence_root)
@@ -378,9 +418,7 @@ def preflight(
     validate_clock_preflight(
         synchronized=clock.synchronized, absolute_offset_seconds=clock.absolute_offset_seconds
     )
-    conflicts = tuple(conflict_probe(run_id, state_root))
-    if conflicts:
-        raise AuthorizationError("conflicting RAGNATELA collector detected")
+    _check_process_conflicts(protocol, run_id, state_root, conflict_probe)
     if state_root.joinpath("collector.lease.json").exists():
         raise AuthorizationError("unauthorized collector lease exists")
     if R65_SCHEDULED_GETS != 120 or R65_MAX_GET_ATTEMPTS != 480:
@@ -405,7 +443,7 @@ def resume_preflight(
     repository_root: Path,
     now: datetime,
     clock_probe: Callable[[], ClockEvidence] = windows_clock_probe,
-    conflict_probe: Callable[[str, Path], Sequence[str]] = default_conflict_probe,
+    conflict_probe: Callable[[str, Path], Sequence[str]] | None = None,
     candidate_verifier: Callable[[Path, R651Protocol], None] = verify_git_candidate,
 ) -> tuple[PreflightEvidence, dict[str, Any]]:
     if not state_root.is_dir() or not evidence_root.is_dir():
@@ -419,7 +457,7 @@ def resume_preflight(
         now=now,
     )
     checkpoint = _read_json(evidence_root / "checkpoint.json")
-    if checkpoint.get("schema") != R651_CHECKPOINT_SCHEMA or checkpoint.get("run_id") != run_id:
+    if checkpoint.get("schema") != protocol.checkpoint_schema or checkpoint.get("run_id") != run_id:
         raise AuthorizationError("same-run recovery checkpoint mismatch")
     if checkpoint.get("receipt_sha256") != receipt_digest:
         raise AuthorizationError("same-run recovery receipt digest mismatch")
@@ -433,8 +471,7 @@ def resume_preflight(
     validate_clock_preflight(
         synchronized=clock.synchronized, absolute_offset_seconds=clock.absolute_offset_seconds
     )
-    if tuple(conflict_probe(run_id, state_root)):
-        raise AuthorizationError("conflicting RAGNATELA collector detected")
+    _check_process_conflicts(protocol, run_id, state_root, conflict_probe)
     if (
         state_root.joinpath("collector.lease.json").exists()
         and not state_root.joinpath("ragnatela.sqlite3").exists()
@@ -547,12 +584,13 @@ def _heartbeat(
     store: ObservatoryStore,
     config: ObservatoryConfig,
     *,
+    service_id: str,
     started_at: datetime,
     now: datetime,
     state: str,
 ) -> None:
     store.heartbeat(
-        service_id=R651_SERVICE_ID,
+        service_id=service_id,
         process_id=os.getpid(),
         started_at=started_at,
         heartbeat_at=now,
@@ -601,18 +639,19 @@ def run_live_ab(
     monotonic: Callable[[], float] = time.monotonic,
     sleeper: Callable[[float], None] = time.sleep,
     clock_probe: Callable[[], ClockEvidence] = windows_clock_probe,
-    conflict_probe: Callable[[str, Path], Sequence[str]] = default_conflict_probe,
+    conflict_probe: Callable[[str, Path], Sequence[str]] | None = None,
     candidate_verifier: Callable[[Path, R651Protocol], None] = verify_git_candidate,
     credential_loader: Callable[[], SecretMaterial | None] = load_authorized_oanda_credential,
     provider_factory: ProviderFactory = default_provider_factory,
     resume: bool = False,
+    protocol_type: type[R651Protocol] = R651Protocol,
 ) -> dict[str, Any]:
     """Execute one authorized run, or explicitly reconcile that same run after a crash."""
 
     for root in (state_root, evidence_root, repository_root, receipt_path):
         if not Path(root).is_absolute():
             raise ValueError("all R6.5.2 execution paths must be absolute")
-    protocol = R651Protocol(candidate_commit, candidate_tree)
+    protocol = protocol_type(candidate_commit, candidate_tree)
     receipt = _read_json(receipt_path)
     checkpoint_path = evidence_root / "checkpoint.json"
     if resume:
@@ -663,7 +702,7 @@ def run_live_ab(
         _write_json_atomic(
             checkpoint_path,
             {
-                "schema": R651_CHECKPOINT_SCHEMA,
+                "schema": protocol.checkpoint_schema,
                 "run_id": run_id,
                 "started_at": _iso(started_at),
                 "immutable_deadline": _iso(deadline),
@@ -747,7 +786,14 @@ def run_live_ab(
             )
             for service in services.values():
                 service._ownership_supervisor = supervisor
-            _heartbeat(store, config, started_at=started_at, now=utc_clock(), state="STARTING")
+            _heartbeat(
+                store,
+                config,
+                service_id=protocol.service_id,
+                started_at=started_at,
+                now=utc_clock(),
+                state="STARTING",
+            )
 
             for arm in protocol.schedule():
                 arm_key = (arm.block, arm.position)
@@ -817,13 +863,26 @@ def run_live_ab(
                     }
                 )
                 supervisor.renew_if_due()
-                _heartbeat(store, config, started_at=started_at, now=utc_clock(), state="RUNNING")
+                _heartbeat(
+                    store,
+                    config,
+                    service_id=protocol.service_id,
+                    started_at=started_at,
+                    now=utc_clock(),
+                    state="RUNNING",
+                )
                 save_checkpoint("RUNNING", budget.used)
 
             supervisor.assert_healthy()
-            _heartbeat(store, config, started_at=started_at, now=utc_clock(), state="STOP_REQUESTED")
-            _heartbeat(store, config, started_at=started_at, now=utc_clock(), state="FINAL_CHECKPOINT")
-            _heartbeat(store, config, started_at=started_at, now=utc_clock(), state="STOPPED")
+            for lifecycle_state in ("STOP_REQUESTED", "FINAL_CHECKPOINT", "STOPPED"):
+                _heartbeat(
+                    store,
+                    config,
+                    service_id=protocol.service_id,
+                    started_at=started_at,
+                    now=utc_clock(),
+                    state=lifecycle_state,
+                )
             database_integrity_before_release = store.integrity_check()
     finally:
         for code, handler in previous_handlers.items():
@@ -833,19 +892,19 @@ def run_live_ab(
                 pass
 
     finished_at = utc_clock().astimezone(UTC)
-    final_verify = _final_verify(config.database_path, R651_SERVICE_ID)
+    final_verify = _final_verify(config.database_path, protocol.service_id)
     result = {
-        "schema": R651_RESULT_SCHEMA,
+        "schema": protocol.result_schema,
         "classification": (
-            "R6_5_2_LIVE_AB_MECHANICAL_COMPLETE"
+            f"{protocol.classification_prefix}_LIVE_AB_MECHANICAL_COMPLETE"
             if len(completed) == len(protocol.schedule())
             and all(row["status"] == "SUCCESS" for row in completed)
-            else "R6_5_2_LIVE_AB_INTERRUPTED_OR_FAILED"
+            else f"{protocol.classification_prefix}_LIVE_AB_INTERRUPTED_OR_FAILED"
         ),
         "run_id": run_id,
         "candidate_commit": candidate_commit,
         "candidate_tree": candidate_tree,
-        "protocol": R651_PROTOCOL_ID,
+        "protocol": protocol.identity,
         "protocol_fingerprint": protocol.fingerprint,
         "receipt_sha256": preflight_evidence.receipt_sha256,
         "started_at": _iso(started_at),
@@ -873,7 +932,7 @@ def run_live_ab(
     _write_json_atomic(
         evidence_root / "evidence-manifest.json",
         {
-            "schema": "RAGNATELA_R6_5_2_EVIDENCE_MANIFEST_V2",
+            "schema": protocol.manifest_schema,
             "run_id": run_id,
             "created_at": _iso(utc_clock()),
             "files": {
@@ -896,6 +955,7 @@ def run_from_cli(
     candidate_commit: str,
     candidate_tree: str,
     resume: bool = False,
+    protocol_type: type[R651Protocol] = R651Protocol,
 ) -> dict[str, Any]:
     return run_live_ab(
         receipt_path=receipt_path,
@@ -906,6 +966,7 @@ def run_from_cli(
         candidate_commit=candidate_commit,
         candidate_tree=candidate_tree,
         resume=resume,
+        protocol_type=protocol_type,
     )
 
 
