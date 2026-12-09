@@ -1,0 +1,39 @@
+{
+  "authorization_decision": "PENDING_OWNER_DECISION",
+  "authorization_schema": "RAGNATELA_R6_5_3_OWNER_AUTHORIZATION_V3",
+  "branch": "research/r6-5-3-windows-launch-safety",
+  "candidate_commit": "8c54d67d037406b6075cacfde1fdcaf651634c39",
+  "candidate_tree": "982c8dccd5b6ad1a5fb8def09ebc3e9ab235f459",
+  "conflict_probe_policy": "EXACT_WINDOWS_CLI_CHAIN_AND_SQLITE_OWNERSHIP_V4",
+  "draft_sha256": "787edd21cab3e8bdf7288ff9ac37b7c9e6e7ec46cd6d6da2aa4fb2fb1d60d740",
+  "legacy_evidence_preserved": true,
+  "live_execution": "NOT_AUTHORIZED_OR_EXECUTED",
+  "live_oanda_gets": 0,
+  "numerical_fingerprints": {
+    "3.11.16": "74/74",
+    "3.14.9": "74/74"
+  },
+  "outside_snapshot_ambiguity": "One inaccessible PowerShell and unverified Python image/argv0 mismatches. Whole-host live preflight was not passed or attempted.",
+  "package_sha256": {
+    "ragnatela_cross_asset_intelligence-1.4.1.dev0-py3-none-any.whl": "2162e6b070c2073a703f76c3e3fed7a5185634d32538640cac294370bd65a7d3",
+    "ragnatela_cross_asset_intelligence-1.4.1.dev0.tar.gz": "728c24e2ffd153c51272a3ae2a5a544f74888af36e61ed832261b41717a40ae9"
+  },
+  "prior_v3_executable": "d3d0f11f5bcb4020f13b6e972376f7f1c5c3d920",
+  "private_evidence_root_identity": "4cc8e30f49c61ec8e9b04c6f932aeab8b4cccb12cf050b110e7f2010ade4d303",
+  "protocol_fingerprint": "aec80559d9de946f4d47fc23334a97991a951b2d3ae11a5dac44e3537abdf843",
+  "protocol_identity": "RAGNATELA_R6_5_3_LIVE_TRANSPORT_AB_V4",
+  "real_credential_access": false,
+  "research_baseline": "71472862f57206ebc92945a75b3d359ba7633b6e",
+  "run_id": "R6-5-3-LIVE-AB-PROPOSED-001",
+  "runtime_fixtures_and_regressions": {
+    "3.11.16": "429 passed, 1 intentional skip",
+    "3.14.9": "429 passed, 1 intentional skip"
+  },
+  "source_module_count_verified_in_wheel": 58,
+  "state_root_identity": "2333496facb0057bb450591f43ad45a19875711cb33d1961266b3d5e40c890d2",
+  "status": "R6_5_3_WINDOWS_LAUNCH_ENGINEERING_PASS",
+  "windows_installed_help_chain": {
+    "3.11.16": "console and package module passed",
+    "3.14.9": "console and package module passed"
+  }
+}
