@@ -40,6 +40,7 @@ from ragnatela.observatory_storage import ObservatoryStore
 from ragnatela.ownership import CollectorOwnership, OwnershipSupervisor
 from ragnatela.process_conflicts import probe_conflicts
 from ragnatela.process_conflicts_v4 import WINDOWS_LAUNCH_POLICY_V4, probe_conflicts_v4
+from ragnatela.process_conflicts_v5 import WINDOWS_HOST_POLICY_V5, audit_conflicts_v5
 from ragnatela.r6_5_live_ab import (
     R65_ALLOWED_PATHS,
     R65_BLOCK_COUNT,
@@ -83,6 +84,8 @@ R651_CHECKPOINT_SCHEMA = "RAGNATELA_R6_5_2_CHECKPOINT_V2"
 R651_RESULT_SCHEMA = "RAGNATELA_R6_5_2_RESULT_V2"
 R653_PROTOCOL_ID = "RAGNATELA_R6_5_3_LIVE_TRANSPORT_AB_V4"
 R653_AUTHORIZATION_SCHEMA = "RAGNATELA_R6_5_3_OWNER_AUTHORIZATION_V3"
+R654_PROTOCOL_ID = "RAGNATELA_R6_5_4_LIVE_TRANSPORT_AB_V5"
+R654_AUTHORIZATION_SCHEMA = "RAGNATELA_R6_5_4_OWNER_AUTHORIZATION_V4"
 R651_CONFLICT_POLICY = "EXACT_COMMAND_STATE_ROOT_AND_SQLITE_OWNERSHIP_V3"
 _SHA_PATTERN = re.compile(r"^[0-9a-f]{40}$")
 
@@ -201,6 +204,19 @@ class R653Protocol(R651Protocol):
     result_schema = "RAGNATELA_R6_5_3_RESULT_V3"
     manifest_schema = "RAGNATELA_R6_5_3_EVIDENCE_MANIFEST_V3"
     classification_prefix = "R6_5_3"
+
+
+class R654Protocol(R651Protocol):
+    __slots__ = ()
+    identity = R654_PROTOCOL_ID
+    authorization_schema = R654_AUTHORIZATION_SCHEMA
+    conflict_policy = WINDOWS_HOST_POLICY_V5
+    stop_conditions = "RAGNATELA_R6_5_4_STOP_CONDITIONS_V5"
+    service_id = "RAGNATELA_R6_5_4_LIVE_AB"
+    checkpoint_schema = "RAGNATELA_R6_5_4_CHECKPOINT_V4"
+    result_schema = "RAGNATELA_R6_5_4_RESULT_V4"
+    manifest_schema = "RAGNATELA_R6_5_4_EVIDENCE_MANIFEST_V4"
+    classification_prefix = "R6_5_4"
 
 
 def authorization_draft(
@@ -362,13 +378,24 @@ def _check_process_conflicts(
     run_id: str,
     state_root: Path,
     probe: Callable[[str, Path], Sequence[str]] | None,
-) -> None:
+) -> dict[str, object] | None:
     is_v4 = protocol.conflict_policy == WINDOWS_LAUNCH_POLICY_V4
-    selected = probe if probe is not None else (probe_conflicts_v4 if is_v4 else default_conflict_probe)
-    conflicts = tuple(selected(run_id, state_root))
+    is_v5 = protocol.conflict_policy == WINDOWS_HOST_POLICY_V5
+    discovery = None
+    if is_v5:
+        if probe is not None:
+            raise AuthorizationError("V5 requires the versioned process and ownership probe")
+        conflicts, discovery = audit_conflicts_v5(run_id, state_root)
+    else:
+        selected = probe if probe is not None else (probe_conflicts_v4 if is_v4 else default_conflict_probe)
+        conflicts = tuple(selected(run_id, state_root))
     if conflicts:
         prefix = "conflicting RAGNATELA collector detected"
-        raise AuthorizationError(f"{prefix}: {', '.join(conflicts[:10])}" if is_v4 else prefix)
+        detail = f"{prefix}: {', '.join(conflicts[:10])}" if is_v4 or is_v5 else prefix
+        if discovery:
+            detail += f"; discovery={discovery['attempts']}"
+        raise AuthorizationError(detail)
+    return discovery
 
 
 def _fresh_roots(state_root: Path, evidence_root: Path) -> None:
@@ -389,6 +416,29 @@ class PreflightEvidence:
     protocol_fingerprint: str
     clock: ClockEvidence
     checked_at: str
+
+
+@dataclass(frozen=True, slots=True)
+class PreflightEvidenceV5(PreflightEvidence):
+    process_discovery: dict[str, object]
+
+
+def _preflight_evidence(
+    protocol: R651Protocol,
+    receipt_digest: str,
+    clock: ClockEvidence,
+    now: datetime,
+    discovery: dict[str, object] | None,
+) -> PreflightEvidence:
+    args = (
+        receipt_digest,
+        protocol.candidate_commit,
+        protocol.candidate_tree,
+        protocol.fingerprint,
+        clock,
+        _iso(now),
+    )
+    return PreflightEvidenceV5(*args, discovery) if discovery is not None else PreflightEvidence(*args)
 
 
 def preflight(
@@ -418,19 +468,12 @@ def preflight(
     validate_clock_preflight(
         synchronized=clock.synchronized, absolute_offset_seconds=clock.absolute_offset_seconds
     )
-    _check_process_conflicts(protocol, run_id, state_root, conflict_probe)
+    discovery = _check_process_conflicts(protocol, run_id, state_root, conflict_probe)
     if state_root.joinpath("collector.lease.json").exists():
         raise AuthorizationError("unauthorized collector lease exists")
     if R65_SCHEDULED_GETS != 120 or R65_MAX_GET_ATTEMPTS != 480:
         raise RuntimeError("frozen request budget constants changed")
-    return PreflightEvidence(
-        receipt_sha256=receipt_digest,
-        candidate_commit=protocol.candidate_commit,
-        candidate_tree=protocol.candidate_tree,
-        protocol_fingerprint=protocol.fingerprint,
-        clock=clock,
-        checked_at=_iso(now),
-    )
+    return _preflight_evidence(protocol, receipt_digest, clock, now, discovery)
 
 
 def resume_preflight(
@@ -471,21 +514,14 @@ def resume_preflight(
     validate_clock_preflight(
         synchronized=clock.synchronized, absolute_offset_seconds=clock.absolute_offset_seconds
     )
-    _check_process_conflicts(protocol, run_id, state_root, conflict_probe)
+    discovery = _check_process_conflicts(protocol, run_id, state_root, conflict_probe)
     if (
         state_root.joinpath("collector.lease.json").exists()
         and not state_root.joinpath("ragnatela.sqlite3").exists()
     ):
         raise AuthorizationError("lease exists without authoritative SQLite ownership state")
     return (
-        PreflightEvidence(
-            receipt_sha256=receipt_digest,
-            candidate_commit=protocol.candidate_commit,
-            candidate_tree=protocol.candidate_tree,
-            protocol_fingerprint=protocol.fingerprint,
-            clock=clock,
-            checked_at=_iso(now),
-        ),
+        _preflight_evidence(protocol, receipt_digest, clock, now, discovery),
         checkpoint,
     )
 

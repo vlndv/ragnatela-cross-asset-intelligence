@@ -147,23 +147,35 @@ class _Invocation:
         return _unique_option(self.args, "--run-id")
 
 
-def _invocation(argv: tuple[str, ...], command_line: str) -> _Invocation | None:
+def _python_entry_index(argv: tuple[str, ...]) -> int:
+    index = 1
+    while index < len(argv):
+        option = argv[index]
+        if option in {"-W", "-X"}:
+            index += 2
+        elif option in _PYTHON_FLAGS or option.startswith(("-W", "-X", "--check-hash-based-pycs=")):
+            index += 1
+        elif option == "--check-hash-based-pycs":
+            index += 2
+        else:
+            break
+    return index
+
+
+def _invocation(
+    argv: tuple[str, ...],
+    command_line: str,
+    *,
+    collectors: frozenset[str] = _COLLECTORS,
+    shell_pattern: re.Pattern[str] = _PS_CONSOLE,
+) -> _Invocation | None:
     executable = _name(argv[0])
     index = 1
     launcher_image = None
     if executable == "ragnatela.exe":
         kind = "console"
     elif executable in _PYTHON:
-        while index < len(argv):
-            option = argv[index]
-            if option in {"-W", "-X"}:
-                index += 2
-            elif option in _PYTHON_FLAGS or option.startswith(("-W", "-X", "--check-hash-based-pycs=")):
-                index += 1
-            elif option == "--check-hash-based-pycs":
-                index += 2
-            else:
-                break
+        index = _python_entry_index(argv)
         if index + 1 < len(argv) and argv[index] == "-m" and argv[index + 1] == "ragnatela":
             kind = "module"
             index += 2
@@ -179,7 +191,7 @@ def _invocation(argv: tuple[str, ...], command_line: str) -> _Invocation | None:
             index = next(i for i, arg in enumerate(argv) if arg.casefold() == legacy.command)
             kind = "legacy"
     elif executable in _POWERSHELL:
-        match = _PS_CONSOLE.search(command_line)
+        match = shell_pattern.search(command_line)
         if match is None:
             return None
         return _Invocation(
@@ -190,7 +202,7 @@ def _invocation(argv: tuple[str, ...], command_line: str) -> _Invocation | None:
         )
     else:
         return None
-    if index >= len(argv) or argv[index].casefold() not in _COLLECTORS:
+    if index >= len(argv) or argv[index].casefold() not in collectors:
         return None
     return _Invocation(kind, argv[index].casefold(), argv[index + 1 :], launcher_image)
 
@@ -239,6 +251,9 @@ def _self_chain(
     runtime: RuntimeIdentity,
     run_id: str,
     state_root: Path,
+    *,
+    expected_command: str = R653_COMMAND,
+    parse: Callable[[tuple[str, ...], str], _Invocation | None] = _invocation,
 ) -> set[int]:
     current = rows.get(current_pid)
     if current is None:
@@ -247,18 +262,21 @@ def _self_chain(
     # Python 3.14 can preserve the redirector's argv[0] in the base process. That
     # alias is usable only here, where both real images and the parent link are checked.
     argv = _metadata(current, redirector_argv0=runtime.executable if redirected else None)
-    invocation = _invocation(argv, current.command_line or "")
+    invocation = parse(argv, current.command_line or "")
     if (
         invocation is None
         or invocation.kind not in {"module", "console_worker"}
-        or invocation.command != R653_COMMAND
+        or invocation.command != expected_command
         or invocation.run_id != run_id
         or invocation.state_root is None
         or not _same_root(invocation.state_root, state_root)
         or argv[1:] != runtime.original_args
         or not _same_image(current.executable_path or "", runtime.base_executable)
     ):
-        raise ValueError("current process lacks the exact R6.5.3 executable, arguments, run or root binding")
+        version = "R6.5.3 " if expected_command == R653_COMMAND else "R6.5.4 "
+        raise ValueError(
+            f"current process lacks the exact {version}executable, arguments, run or root binding"
+        )
 
     helpers: set[int] = set()
     visited = {current_pid}
@@ -289,7 +307,7 @@ def _self_chain(
     shell = _parent(top, rows, visited)
     if _name(shell.name or "") in _POWERSHELL or _name(shell.executable_path or "") in _POWERSHELL:
         shell_argv = _metadata(shell)
-        shell_call = _invocation(shell_argv, shell.command_line or "")
+        shell_call = parse(shell_argv, shell.command_line or "")
         if shell_call is None or (
             invocation.kind == "console_worker"
             and shell_call.kind == "shell"
