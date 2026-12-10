@@ -1,0 +1,41 @@
+{
+  "authorization_decision": "PENDING_OWNER_DECISION",
+  "authorization_schema": "RAGNATELA_R6_5_4_OWNER_AUTHORIZATION_V4",
+  "baseline_documentation_commit": "113fbcdc81ae6dbef00ab40d5f98c0bfc061554a",
+  "branch": "research/r6-5-4-host-process-identity",
+  "candidate_commit": "e467fb02bda5a07d3d892e07235bc9e43fbfd776",
+  "candidate_tree": "1a34f4dd248ec256f5bad6075e62b5c652588ede",
+  "draft_sha256": "37bbef9f2b9f5700eea1f485b2e2b490f7b3a1d0a3d949f4b0bcc15ab6caa840",
+  "installed_help_only": {
+    "3.11.16": "console and package module passed",
+    "3.14.9": "console and package module passed"
+  },
+  "live_execution": "NOT_AUTHORIZED_OR_EXECUTED",
+  "oanda_requests": 0,
+  "package_sha256": {
+    "ragnatela_cross_asset_intelligence-1.4.1.dev0-py3-none-any.whl": "b4d9144b190ef47908cfac7f33a7a1218f0ab9a437c9e76ceb8347696570a688",
+    "ragnatela_cross_asset_intelligence-1.4.1.dev0.tar.gz": "fb5be0a37ad8f01fa194d34fe1c30c591cf185e8f4984984ee5d19f91fcaf860"
+  },
+  "private_evidence_root_identity": "6cc5ceee514b7d6af92d94d0dc91b83636ce31561c582183f5e4a79de50feaa4",
+  "private_v3_receipt_preserved": true,
+  "process_discovery_policy": "RECONCILED_WINDOWS_DISCOVERY_EXACT_PYTHON_AND_SQLITE_OWNERSHIP_V5",
+  "proposed_run_id": "R6-5-4-LIVE-AB-PROPOSED-001",
+  "protocol_fingerprint": "96abf12d803c7323e943d21d19e63f34dd64aa8192fa93cda7af0abe0cac9eae",
+  "protocol_identity": "RAGNATELA_R6_5_4_LIVE_TRANSPORT_AB_V5",
+  "real_credentials_accessed": false,
+  "regressions": {
+    "3.11.16": "479 passed, 1 intentional skip",
+    "3.14.9": "479 passed, 1 intentional skip",
+    "focused": "117 passed",
+    "new_tests": 50,
+    "numerical_both": "74/74"
+  },
+  "state_root_identity": "c8c7d8adc0f3ba0937ec9ef45d76ecee5ce67a26ade6ecf8df21c81686a58b61",
+  "status": "R6_5_4_ENGINEERING_PASS_HOST_BLOCKED",
+  "wheel_source_modules_verified": 61,
+  "windows_supported_discovery": {
+    "cim": "ACCESS_DENIED",
+    "native": "PARTIAL_NO_EXTERNAL_ARGUMENTS",
+    "wmi": "ACCESS_DENIED"
+  }
+}

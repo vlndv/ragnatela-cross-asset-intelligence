@@ -1,0 +1,39 @@
+{
+  "approved_timestamp": null,
+  "candidate_commit_sha": "e467fb02bda5a07d3d892e07235bc9e43fbfd776",
+  "candidate_tree_sha": "1a34f4dd248ec256f5bad6075e62b5c652588ede",
+  "conflict_probe_policy": "RECONCILED_WINDOWS_DISCOVERY_EXACT_PYTHON_AND_SQLITE_OWNERSHIP_V5",
+  "connection_policy": "BALANCED_SEQUENTIAL_CROSSOVER",
+  "decision": "PENDING_OWNER_DECISION",
+  "expenditure_ceiling_usd": "0",
+  "instruments": [
+    "XAU_USD",
+    "XAG_USD"
+  ],
+  "maximum_duration_seconds": 1800,
+  "maximum_retries": 3,
+  "maximum_total_get_attempts": 480,
+  "oanda_practice_credential_source": "WINDOWS_CREDENTIAL_MANAGER:RAGNATELA/OANDA/PRACTICE",
+  "private_evidence_root_identity": "6cc5ceee514b7d6af92d94d0dc91b83636ce31561c582183f5e4a79de50feaa4",
+  "protocol_fingerprint": "96abf12d803c7323e943d21d19e63f34dd64aa8192fa93cda7af0abe0cac9eae",
+  "protocol_identity": "RAGNATELA_R6_5_4_LIVE_TRANSPORT_AB_V5",
+  "recovery_policy": "SAME_RUN_RESUME_NO_REPLAY_NO_DEADLINE_EXTENSION",
+  "request_parameters": {
+    "count": "48",
+    "granularity": "M5",
+    "price": "MBA",
+    "smooth": "false"
+  },
+  "routes": [
+    "/v3/instruments/XAU_USD/candles",
+    "/v3/instruments/XAG_USD/candles"
+  ],
+  "run_id": "R6-5-4-LIVE-AB-PROPOSED-001",
+  "schema": "RAGNATELA_R6_5_4_OWNER_AUTHORIZATION_V4",
+  "state_root_identity": "c8c7d8adc0f3ba0937ec9ef45d76ecee5ce67a26ade6ecf8df21c81686a58b61",
+  "stop_conditions": "RAGNATELA_R6_5_4_STOP_CONDITIONS_V5",
+  "timeframe": "M5",
+  "trading_execution_authority": "NONE",
+  "transport_a": "PER_REQUEST",
+  "transport_b": "PERSISTENT_EXPERIMENTAL"
+}
