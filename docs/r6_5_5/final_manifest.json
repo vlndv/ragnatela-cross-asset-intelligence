@@ -1,0 +1,49 @@
+{
+  "approved_timestamp": null,
+  "branch": "research/r6-5-5-hard-transmission-deadline",
+  "candidate_changed_files": {
+    "src/ragnatela/cli.py": "ea8bff95bde879ade4a3b367b86f49c888c8a6b8f2471901c8badc52c50047e8",
+    "src/ragnatela/live_providers.py": "d21ed078779442c79afb6eec2f7628fd8ff2fea574a3c796d4083b12f649957d",
+    "src/ragnatela/observatory_contracts.py": "14404c41a8847f7b29661345f37cc3630cddc9f258f0e2020b0e9c33b1025ebd",
+    "src/ragnatela/observatory_service.py": "158b20baac723002cb624279296b47f75b925339881cb6dddf5cdb9973e15f23",
+    "src/ragnatela/process_conflicts_v5.py": "90a7a47226d667217984754a7fea65943d273bbc9fc19b432223da5ed944f4a9",
+    "src/ragnatela/r6_5_1_runner.py": "d1a40a2e306f01faf05ccddf062418de2c2601ae6353769e882e8053810a463e",
+    "src/ragnatela/r6_5_5_runner.py": "43da137e156456abf90ba50b1c8f8835e7c50bb52f4a284084b11c406294c11b",
+    "src/ragnatela/r6_5_deadline.py": "ee32d062e2bee55af9325b26d474296e18cf2e5f2e7af53dea385ca325947564",
+    "tests/test_r6_5_5_deadline.py": "b7343877c5004fcff341ef7283c00438404028cc55aaf4688058b8023a300d42"
+  },
+  "candidate_commit": "f75ec89fabbf81388b48283f1ba2e72a6f18db99",
+  "candidate_tree": "ebbe37fb2f50fdea41e0b753985bc9f5d4c42cc6",
+  "classification": "R6_5_5_HARD_DEADLINE_ENGINEERING_PARTIAL",
+  "live_preflight_qualified": false,
+  "oanda_credentials_accessed": false,
+  "oanda_gets": 0,
+  "operator_decision": "PENDING_OWNER_DECISION",
+  "package_sha256": {
+    "ragnatela_cross_asset_intelligence-1.4.1.dev0-py3-none-any.whl": "c2578c51b2765e13a50bf4f8a91a00a5688acf9cbfc23d2155059427bf86172c",
+    "ragnatela_cross_asset_intelligence-1.4.1.dev0.tar.gz": "d683b8a5914d0c3ffcde6bd0d7cb8615a29ec4dbecef36878a038a7fc069e4f6"
+  },
+  "parent": "f1371dc15cdc5772be576599c3b3d5a0f83464e1",
+  "physical_transmission_cutoff_certified": false,
+  "protocol": "RAGNATELA_R6_5_5_LIVE_TRANSPORT_AB_V6",
+  "protocol_fingerprint": "48783098c2f8500234ef2104614e100b48a4868d93a1ea60d220217cabbe621c",
+  "python_3_11": {
+    "numerical": 74,
+    "opt_in_realtime_ownership_pass": true,
+    "passed": 521,
+    "skipped": 1
+  },
+  "python_3_14": {
+    "numerical": 74,
+    "opt_in_realtime_ownership_pass": true,
+    "passed": 521,
+    "skipped": 1
+  },
+  "report_files_sha256": {
+    "R6_5_5_HARD_DEADLINE_ENGINEERING_REPORT.md": "313370d89f74b88df28d4a00aea296a9ed0891ecd316d287dd8ba9e63098c5d2",
+    "R6_5_5_PENDING_AUTHORIZATION_DRAFT.json": "75f3f3bbf83f16422bf8247d98fdc21a48951fa5b8568370ba2622e162c7af7e",
+    "RAGNATELA_R6_5_5_LIVE_TRANSPORT_AB_V6.md": "407100a8ad8c48a2ef61e6e5cd204df311aad31a2fd933932c82e9f7dbdad449",
+    "files_changed.txt": "0b8689fde2783455df4a67f15433a818367f7e3a98bdca99c57362a194b0c935"
+  },
+  "run_id": "R6-5-5-LIVE-AB-PROPOSED-001"
+}
