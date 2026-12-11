@@ -1,0 +1,50 @@
+{
+  "approved_timestamp": null,
+  "candidate_commit_sha": "25672118885c224f22144c8c7e3dcace4d73d7d3",
+  "candidate_tree_sha": "fa70a3853b487e9fe6c75b1c2ea3c719c9822f23",
+  "circuit_failure_threshold": 5,
+  "circuit_reset_seconds": 300.0,
+  "conflict_probe_policy": "RECONCILED_WINDOWS_DISCOVERY_EXACT_PYTHON_AND_SQLITE_OWNERSHIP_V5",
+  "connection_policy": "BALANCED_SEQUENTIAL_CROSSOVER",
+  "deadline_transmission_policy": "BOUNDED_APPLICATION_TLS_WRITE_WITH_DURABLE_UNCERTAINTY_V7",
+  "decision": "PENDING_OWNER_DECISION",
+  "expenditure_ceiling_usd": "0",
+  "instruments": [
+    "XAU_USD",
+    "XAG_USD"
+  ],
+  "maximum_duration_seconds": 1800,
+  "maximum_retries": 3,
+  "maximum_total_get_attempts": 480,
+  "oanda_practice_credential_source": "WINDOWS_CREDENTIAL_MANAGER:RAGNATELA/OANDA/PRACTICE",
+  "private_evidence_root_identity": "2b32c923aa90bade5492fea168b565492695f393d85e6fa337f0ed1b122afc9c",
+  "protocol_fingerprint": "6737f9224ad1b10a5043ce10263aa1d251922fae3c14ad1a4df43545300e3f4d",
+  "protocol_identity": "RAGNATELA_R6_5_5_LIVE_TRANSPORT_AB_V7",
+  "recovery_policy": "SAME_BOOT_SAME_RUN_ANCHORED_JOURNAL_NO_UNCERTAINTY_OR_REPLAY",
+  "request_parameters": {
+    "count": "48",
+    "granularity": "M5",
+    "price": "MBA",
+    "smooth": "false"
+  },
+  "response_policy": "CUT_OFF_MORE_SOCKET_READS_WITHOUT_REVERSING_A_CONFIRMED_WRITE",
+  "retry_delays_seconds": [
+    1.0,
+    2.0,
+    4.0
+  ],
+  "routes": [
+    "/v3/instruments/XAU_USD/candles",
+    "/v3/instruments/XAG_USD/candles"
+  ],
+  "run_id": "R6-5-5-V7-LIVE-AB-PROPOSED-001",
+  "schema": "RAGNATELA_R6_5_5_OWNER_AUTHORIZATION_V6",
+  "shutdown_policy": "QUIESCE_CLOSE_FENCED_FINAL_EVIDENCE_STOPPED_THEN_RELEASE",
+  "state_root_identity": "88a73ea661fe2db2a317948580f6be8be5a4f3ac3cddbc484989751e9168a347",
+  "stop_conditions": "RAGNATELA_R6_5_5_STOP_CONDITIONS_V7",
+  "timeframe": "M5",
+  "trading_execution_authority": "NONE",
+  "transmission_journal_schema": "RAGNATELA_R6_5_5_GET_WRITE_JOURNAL_V2",
+  "transport_a": "PER_REQUEST",
+  "transport_b": "PERSISTENT_EXPERIMENTAL"
+}

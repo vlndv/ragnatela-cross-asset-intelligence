@@ -1,0 +1,2796 @@
+{
+  "candidate": "25672118885c224f22144c8c7e3dcace4d73d7d3",
+  "interpreters": {
+    "3.11.16": {
+      "cases": [
+        {
+          "case": "test_v7_open_midpoint_last_fraction[per_request-0.0]",
+          "observed": {
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "first_write": 0.0,
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_open_midpoint_last_fraction[per_request-900.0]",
+          "observed": {
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "first_write": 900.0,
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_open_midpoint_last_fraction[per_request-1799.75]",
+          "observed": {
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "first_write": 1799.75,
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_open_midpoint_last_fraction[persistent-0.0]",
+          "observed": {
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "first_write": 0.0,
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_open_midpoint_last_fraction[persistent-900.0]",
+          "observed": {
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "first_write": 900.0,
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_open_midpoint_last_fraction[persistent-1799.75]",
+          "observed": {
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "first_write": 1799.75,
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_definite_non_send[per_request-tcp]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 0,
+            "definitely_not_sent": 1,
+            "events": [
+              [
+                "TCP",
+                1799.75
+              ],
+              [
+                "SOCKET_CLOSE",
+                1800.25
+              ]
+            ],
+            "stage": "tcp",
+            "terminal": {
+              "confirmed_bytes": 0,
+              "kind": "NOT_SENT",
+              "reason": "DeadlineReached",
+              "sequence": 1,
+              "write_calls": 0
+            },
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_definite_non_send[per_request-tls]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 0,
+            "definitely_not_sent": 1,
+            "events": [
+              [
+                "TCP",
+                1799.75
+              ],
+              [
+                "TLS",
+                1799.75
+              ],
+              [
+                "SOCKET_CLOSE",
+                1800.25
+              ]
+            ],
+            "stage": "tls",
+            "terminal": {
+              "confirmed_bytes": 0,
+              "kind": "NOT_SENT",
+              "reason": "DeadlineReached",
+              "sequence": 1,
+              "write_calls": 0
+            },
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_definite_non_send[per_request-journal]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 0,
+            "definitely_not_sent": 1,
+            "events": [],
+            "stage": "journal",
+            "terminal": {
+              "confirmed_bytes": 0,
+              "kind": "NOT_SENT",
+              "reason": "DeadlineReached",
+              "sequence": 1,
+              "write_calls": 0
+            },
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_definite_non_send[per_request-recreate]",
+          "observed": {
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 1,
+            "events": [
+              [
+                "TCP",
+                0.0
+              ],
+              [
+                "TLS",
+                0.0
+              ],
+              [
+                "SOCKET_CLOSE",
+                0.0
+              ],
+              [
+                "TCP",
+                1799.75
+              ],
+              [
+                "SOCKET_CLOSE",
+                1800.25
+              ]
+            ],
+            "stage": "recreate",
+            "terminal": {
+              "confirmed_bytes": 0,
+              "kind": "NOT_SENT",
+              "reason": "DeadlineReached",
+              "sequence": 2,
+              "write_calls": 0
+            },
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_definite_non_send[per_request-exact]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 0,
+            "definitely_not_sent": 1,
+            "events": [
+              [
+                "TCP",
+                1799.75
+              ],
+              [
+                "TLS",
+                1799.75
+              ],
+              [
+                "SOCKET_CLOSE",
+                1800.0
+              ]
+            ],
+            "stage": "exact",
+            "terminal": {
+              "confirmed_bytes": 0,
+              "kind": "NOT_SENT",
+              "reason": "DeadlineReached",
+              "sequence": 1,
+              "write_calls": 0
+            },
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_definite_non_send[persistent-tcp]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 0,
+            "definitely_not_sent": 1,
+            "events": [
+              [
+                "TCP",
+                1799.75
+              ],
+              [
+                "SOCKET_CLOSE",
+                1800.25
+              ]
+            ],
+            "stage": "tcp",
+            "terminal": {
+              "confirmed_bytes": 0,
+              "kind": "NOT_SENT",
+              "reason": "DeadlineReached",
+              "sequence": 1,
+              "write_calls": 0
+            },
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_definite_non_send[persistent-tls]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 0,
+            "definitely_not_sent": 1,
+            "events": [
+              [
+                "TCP",
+                1799.75
+              ],
+              [
+                "TLS",
+                1799.75
+              ],
+              [
+                "SOCKET_CLOSE",
+                1800.25
+              ]
+            ],
+            "stage": "tls",
+            "terminal": {
+              "confirmed_bytes": 0,
+              "kind": "NOT_SENT",
+              "reason": "DeadlineReached",
+              "sequence": 1,
+              "write_calls": 0
+            },
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_definite_non_send[persistent-journal]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 0,
+            "definitely_not_sent": 1,
+            "events": [],
+            "stage": "journal",
+            "terminal": {
+              "confirmed_bytes": 0,
+              "kind": "NOT_SENT",
+              "reason": "DeadlineReached",
+              "sequence": 1,
+              "write_calls": 0
+            },
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_definite_non_send[persistent-recreate]",
+          "observed": {
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 1,
+            "events": [
+              [
+                "TCP",
+                0.0
+              ],
+              [
+                "TLS",
+                0.0
+              ],
+              [
+                "SOCKET_CLOSE",
+                0.0
+              ],
+              [
+                "TCP",
+                1799.75
+              ],
+              [
+                "SOCKET_CLOSE",
+                1800.25
+              ]
+            ],
+            "stage": "recreate",
+            "terminal": {
+              "confirmed_bytes": 0,
+              "kind": "NOT_SENT",
+              "reason": "DeadlineReached",
+              "sequence": 2,
+              "write_calls": 0
+            },
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_definite_non_send[persistent-exact]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 0,
+            "definitely_not_sent": 1,
+            "events": [
+              [
+                "TCP",
+                1799.75
+              ],
+              [
+                "TLS",
+                1799.75
+              ],
+              [
+                "SOCKET_CLOSE",
+                1800.0
+              ]
+            ],
+            "stage": "exact",
+            "terminal": {
+              "confirmed_bytes": 0,
+              "kind": "NOT_SENT",
+              "reason": "DeadlineReached",
+              "sequence": 1,
+              "write_calls": 0
+            },
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[per_request-precheck_race-DeadlineReached-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "precheck_race",
+            "terminal": {
+              "cause": "DeadlineReached",
+              "confirmed_bytes": 231,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1800.25
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[per_request-native_return_late-DeadlineReached-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "native_return_late",
+            "terminal": {
+              "cause": "DeadlineReached",
+              "confirmed_bytes": 231,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[per_request-partial_crosses-DeadlineReached-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "partial_crosses",
+            "terminal": {
+              "cause": "DeadlineReached",
+              "confirmed_bytes": 7,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[per_request-partial_then_reset-ConnectionResetError-2]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "partial_then_reset",
+            "terminal": {
+              "cause": "ConnectionResetError",
+              "confirmed_bytes": 7,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 2
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75,
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[per_request-readiness-DeadlineReached-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "readiness",
+            "terminal": {
+              "cause": "DeadlineReached",
+              "confirmed_bytes": 0,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[per_request-eof-SSLEOFError-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "eof",
+            "terminal": {
+              "cause": "SSLEOFError",
+              "confirmed_bytes": 0,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[per_request-reset-ConnectionResetError-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "reset",
+            "terminal": {
+              "cause": "ConnectionResetError",
+              "confirmed_bytes": 0,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[per_request-exception-RuntimeError-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "exception",
+            "terminal": {
+              "cause": "RuntimeError",
+              "confirmed_bytes": 0,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[per_request-owner-OwnerStop-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "owner",
+            "terminal": {
+              "cause": "OwnerStop",
+              "confirmed_bytes": 231,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[persistent-precheck_race-DeadlineReached-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "precheck_race",
+            "terminal": {
+              "cause": "DeadlineReached",
+              "confirmed_bytes": 231,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1800.25
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[persistent-native_return_late-DeadlineReached-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "native_return_late",
+            "terminal": {
+              "cause": "DeadlineReached",
+              "confirmed_bytes": 231,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[persistent-partial_crosses-DeadlineReached-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "partial_crosses",
+            "terminal": {
+              "cause": "DeadlineReached",
+              "confirmed_bytes": 7,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[persistent-partial_then_reset-ConnectionResetError-2]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "partial_then_reset",
+            "terminal": {
+              "cause": "ConnectionResetError",
+              "confirmed_bytes": 7,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 2
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75,
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[persistent-readiness-DeadlineReached-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "readiness",
+            "terminal": {
+              "cause": "DeadlineReached",
+              "confirmed_bytes": 0,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[persistent-eof-SSLEOFError-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "eof",
+            "terminal": {
+              "cause": "SSLEOFError",
+              "confirmed_bytes": 0,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[persistent-reset-ConnectionResetError-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "reset",
+            "terminal": {
+              "cause": "ConnectionResetError",
+              "confirmed_bytes": 0,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[persistent-exception-RuntimeError-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "exception",
+            "terminal": {
+              "cause": "RuntimeError",
+              "confirmed_bytes": 0,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[persistent-owner-OwnerStop-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "owner",
+            "terminal": {
+              "cause": "OwnerStop",
+              "confirmed_bytes": 231,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_partial_continues_before_cutoff[per_request]",
+          "observed": {
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "terminal": {
+              "confirmed_bytes": 231,
+              "kind": "WRITTEN",
+              "reason": "LOCAL_WRITE_COMPLETE",
+              "sequence": 1,
+              "write_calls": 2
+            },
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_partial_continues_before_cutoff[persistent]",
+          "observed": {
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "terminal": {
+              "confirmed_bytes": 231,
+              "kind": "WRITTEN",
+              "reason": "LOCAL_WRITE_COMPLETE",
+              "sequence": 1,
+              "write_calls": 2
+            },
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_near_cutoff_connection_lifecycle[per_request-reuse]",
+          "observed": {
+            "confirmed_http_writes": 2,
+            "connections": 2,
+            "conservatively_charged_gets": 2,
+            "definitely_not_sent": 0,
+            "events": [
+              [
+                "TCP",
+                0.0
+              ],
+              [
+                "TLS",
+                0.0
+              ],
+              [
+                "SOCKET_CLOSE",
+                0.0
+              ],
+              [
+                "TCP",
+                1799.75
+              ],
+              [
+                "TLS",
+                1799.75
+              ],
+              [
+                "SOCKET_CLOSE",
+                1799.75
+              ]
+            ],
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_near_cutoff_connection_lifecycle[per_request-recreate]",
+          "observed": {
+            "confirmed_http_writes": 2,
+            "connections": 2,
+            "conservatively_charged_gets": 2,
+            "definitely_not_sent": 0,
+            "events": [
+              [
+                "TCP",
+                0.0
+              ],
+              [
+                "TLS",
+                0.0
+              ],
+              [
+                "SOCKET_CLOSE",
+                0.0
+              ],
+              [
+                "TCP",
+                1799.75
+              ],
+              [
+                "TLS",
+                1799.75
+              ],
+              [
+                "SOCKET_CLOSE",
+                1799.75
+              ]
+            ],
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_near_cutoff_connection_lifecycle[persistent-reuse]",
+          "observed": {
+            "confirmed_http_writes": 2,
+            "connections": 1,
+            "conservatively_charged_gets": 2,
+            "definitely_not_sent": 0,
+            "events": [
+              [
+                "TCP",
+                0.0
+              ],
+              [
+                "TLS",
+                0.0
+              ],
+              [
+                "SOCKET_CLOSE",
+                1799.75
+              ]
+            ],
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_near_cutoff_connection_lifecycle[persistent-recreate]",
+          "observed": {
+            "confirmed_http_writes": 2,
+            "connections": 2,
+            "conservatively_charged_gets": 2,
+            "definitely_not_sent": 0,
+            "events": [
+              [
+                "TCP",
+                0.0
+              ],
+              [
+                "TLS",
+                0.0
+              ],
+              [
+                "SOCKET_CLOSE",
+                0.0
+              ],
+              [
+                "TCP",
+                1799.75
+              ],
+              [
+                "TLS",
+                1799.75
+              ],
+              [
+                "SOCKET_CLOSE",
+                1799.75
+              ]
+            ],
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_charge_480_and_refuse_481_before_transport[per_request]",
+          "observed": {
+            "confirmed_http_writes": 480,
+            "conservatively_charged_gets": 480,
+            "definitely_not_sent": 0,
+            "rejected": "DeadlineBudgetExhausted",
+            "sends": 480,
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_charge_480_and_refuse_481_before_transport[persistent]",
+          "observed": {
+            "confirmed_http_writes": 480,
+            "conservatively_charged_gets": 480,
+            "definitely_not_sent": 0,
+            "rejected": "DeadlineBudgetExhausted",
+            "sends": 480,
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_http_failure_preserves_written_charge_retry_cannot_cross[per_request]",
+          "observed": {
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "result": {
+              "duplicates": 0,
+              "failures": 1,
+              "inserted": 0,
+              "non_retryable_failure": "DeadlineReached",
+              "status": "FAILED"
+            },
+            "sleeps": [
+              1.0
+            ],
+            "status": 503,
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_http_failure_preserves_written_charge_retry_cannot_cross[persistent]",
+          "observed": {
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "result": {
+              "duplicates": 0,
+              "failures": 1,
+              "inserted": 0,
+              "non_retryable_failure": "DeadlineReached",
+              "status": "FAILED"
+            },
+            "sleeps": [
+              1.0
+            ],
+            "status": 503,
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_failed_write_confirmation_never_allows_response_or_retry[per_request]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "durable_state": "RESERVED",
+            "responses": [],
+            "uncertain_or_unresolved_writes": 1
+          }
+        },
+        {
+          "case": "test_v7_failed_write_confirmation_never_allows_response_or_retry[persistent]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "durable_state": "RESERVED",
+            "responses": [],
+            "uncertain_or_unresolved_writes": 1
+          }
+        },
+        {
+          "case": "test_v7_abrupt_child_exit_preserves_charges[per_request-reservation]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "disposition": "RESERVED",
+            "exit": 73,
+            "phase": "reservation",
+            "uncertain_or_unresolved_writes": 1
+          }
+        },
+        {
+          "case": "test_v7_abrupt_child_exit_preserves_charges[per_request-write_entry]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "disposition": "RESERVED",
+            "exit": 73,
+            "phase": "write_entry",
+            "uncertain_or_unresolved_writes": 1
+          }
+        },
+        {
+          "case": "test_v7_abrupt_child_exit_preserves_charges[per_request-write_complete]",
+          "observed": {
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "disposition": "WRITTEN",
+            "exit": 73,
+            "phase": "write_complete",
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_abrupt_child_exit_preserves_charges[persistent-reservation]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "disposition": "RESERVED",
+            "exit": 73,
+            "phase": "reservation",
+            "uncertain_or_unresolved_writes": 1
+          }
+        },
+        {
+          "case": "test_v7_abrupt_child_exit_preserves_charges[persistent-write_entry]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "disposition": "RESERVED",
+            "exit": 73,
+            "phase": "write_entry",
+            "uncertain_or_unresolved_writes": 1
+          }
+        },
+        {
+          "case": "test_v7_abrupt_child_exit_preserves_charges[persistent-write_complete]",
+          "observed": {
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "disposition": "WRITTEN",
+            "exit": 73,
+            "phase": "write_complete",
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_shutdown_recorder_proves_v6_mismatch_and_v7_order[stop_in_per_request-6]",
+          "observed": {
+            "events": [
+              "DB_COMMIT",
+              "STARTING",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "RUNNING",
+              "DB_COMMIT",
+              "STOP_REQUESTED",
+              "DB_COMMIT",
+              "FINAL_CHECKPOINT",
+              "DB_COMMIT",
+              "STOPPED",
+              "STOPPED_CHECKPOINT",
+              "RELEASE",
+              "CLOSE",
+              "CLOSE",
+              "STOPPED_CHECKPOINT"
+            ],
+            "sent": 1,
+            "stop_reason": "TransmissionUncertain",
+            "version": 6
+          }
+        },
+        {
+          "case": "test_shutdown_recorder_proves_v6_mismatch_and_v7_order[stop_in_per_request-7]",
+          "observed": {
+            "events": [
+              "DB_COMMIT",
+              "STARTING",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "RUNNING",
+              "CLOSE",
+              "CLOSE",
+              "FENCED_FINAL",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "STOP_REQUESTED",
+              "DB_COMMIT",
+              "FINAL_CHECKPOINT",
+              "DB_COMMIT",
+              "STOPPED",
+              "STOPPED_CHECKPOINT",
+              "DB_COMMIT",
+              "RELEASE"
+            ],
+            "sent": 1,
+            "stop_reason": "TransmissionUncertain",
+            "version": 7
+          }
+        },
+        {
+          "case": "test_shutdown_recorder_proves_v6_mismatch_and_v7_order[stop_in_persistent-6]",
+          "observed": {
+            "events": [
+              "DB_COMMIT",
+              "STARTING",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "RUNNING",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "RUNNING",
+              "DB_COMMIT",
+              "STOP_REQUESTED",
+              "DB_COMMIT",
+              "FINAL_CHECKPOINT",
+              "DB_COMMIT",
+              "STOPPED",
+              "STOPPED_CHECKPOINT",
+              "RELEASE",
+              "CLOSE",
+              "CLOSE",
+              "STOPPED_CHECKPOINT"
+            ],
+            "sent": 3,
+            "stop_reason": "TransmissionUncertain",
+            "version": 6
+          }
+        },
+        {
+          "case": "test_shutdown_recorder_proves_v6_mismatch_and_v7_order[stop_in_persistent-7]",
+          "observed": {
+            "events": [
+              "DB_COMMIT",
+              "STARTING",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "RUNNING",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "RUNNING",
+              "CLOSE",
+              "CLOSE",
+              "FENCED_FINAL",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "STOP_REQUESTED",
+              "DB_COMMIT",
+              "FINAL_CHECKPOINT",
+              "DB_COMMIT",
+              "STOPPED",
+              "STOPPED_CHECKPOINT",
+              "DB_COMMIT",
+              "RELEASE"
+            ],
+            "sent": 3,
+            "stop_reason": "TransmissionUncertain",
+            "version": 7
+          }
+        },
+        {
+          "case": "test_v7_deadline_clips_backoff_without_new_attempt",
+          "observed": {
+            "backoff": [
+              0.25
+            ],
+            "charges": 1,
+            "stop_reason": "IMMUTABLE_DEADLINE"
+          }
+        },
+        {
+          "case": "test_v7_arm_intent_sync_crossing_allows_no_collection_admission",
+          "observed": {
+            "arm_disposition": "NOT_ADMITTED",
+            "collection_rows": 0,
+            "get_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_first_parsed_candle_not_committed_when_other_get_uncertain",
+          "observed": {
+            "cursor": null,
+            "observation_commits": 0,
+            "parsed_uncommitted": 1,
+            "stop_reason": "TransmissionUncertain"
+          }
+        },
+        {
+          "case": "test_restart_v7_with_original_window_and_no_replay[confirmed]",
+          "observed": {
+            "charged": 2,
+            "cutoff": 1800.0,
+            "incidents": [
+              "PREVIOUS_ATTEMPT_ABRUPT_OR_INCOMPLETE",
+              "ABRUPT_OR_FAILED_SHUTDOWN"
+            ],
+            "recovery": "RESUMED"
+          }
+        },
+        {
+          "case": "test_restart_v7_with_original_window_and_no_replay[unresolved]",
+          "observed": {
+            "cause": "unresolved",
+            "journal": [
+              "header",
+              "RESERVED",
+              "WRITTEN",
+              "RESERVED"
+            ],
+            "recovery": "DENIED"
+          }
+        },
+        {
+          "case": "test_restart_v7_with_original_window_and_no_replay[tampered]",
+          "observed": {
+            "cause": "tampered",
+            "journal": [
+              "header",
+              "RESERVED",
+              "WRITTEN"
+            ],
+            "recovery": "DENIED"
+          }
+        },
+        {
+          "case": "test_restart_v7_with_original_window_and_no_replay[different_boot]",
+          "observed": {
+            "cause": "different_boot",
+            "journal": [
+              "header",
+              "RESERVED",
+              "WRITTEN"
+            ],
+            "recovery": "DENIED"
+          }
+        },
+        {
+          "case": "test_ownership_loss_cannot_commit_or_release_successor",
+          "observed": {
+            "incident": "OWNERSHIP_LOST",
+            "stale_commits": 0,
+            "stale_release": false,
+            "successor_lease": 2
+          }
+        },
+        {
+          "case": "test_v7_authorization_binding_before_credential_access[pending]",
+          "observed": {
+            "calls": 0,
+            "credentials": [],
+            "revision": "pending"
+          }
+        },
+        {
+          "case": "test_v7_authorization_binding_before_credential_access[old]",
+          "observed": {
+            "calls": 0,
+            "credentials": [],
+            "revision": "old"
+          }
+        },
+        {
+          "case": "test_v7_frozen_workload_and_exact_windows_process_classification",
+          "observed": {
+            "discovery": "synthetic",
+            "frozen_gets": 480,
+            "same_root_contender": "INDEPENDENT_COLLECTOR",
+            "worker": "SELF_RUNNER"
+          }
+        },
+        {
+          "case": "test_v7_verified_loopback[per_request-accept]",
+          "observed": {
+            "case": "accept",
+            "confirmed_http_writes": 2,
+            "conservatively_charged_gets": 2,
+            "definitely_not_sent": 0,
+            "handshakes": 2,
+            "loopback_gets": 2,
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_verified_loopback[per_request-tls_cross]",
+          "observed": {
+            "case": "tls_cross",
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 0,
+            "definitely_not_sent": 1,
+            "handshakes": 1,
+            "loopback_gets": 0,
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_verified_loopback[per_request-response_cross]",
+          "observed": {
+            "case": "response_cross",
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "handshakes": 1,
+            "loopback_gets": 1,
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_verified_loopback[persistent-accept]",
+          "observed": {
+            "case": "accept",
+            "confirmed_http_writes": 2,
+            "conservatively_charged_gets": 2,
+            "definitely_not_sent": 0,
+            "handshakes": 1,
+            "loopback_gets": 2,
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_verified_loopback[persistent-tls_cross]",
+          "observed": {
+            "case": "tls_cross",
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 0,
+            "definitely_not_sent": 1,
+            "handshakes": 1,
+            "loopback_gets": 0,
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_verified_loopback[persistent-response_cross]",
+          "observed": {
+            "case": "response_cross",
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "handshakes": 1,
+            "loopback_gets": 1,
+            "uncertain_or_unresolved_writes": 0
+          }
+        }
+      ],
+      "full": {
+        "failed": 0,
+        "passed": 594,
+        "skipped": 1,
+        "xml_sha256": "288e062cb137d65bc0cde4e30ac4aba6eb389a3b5ef02a51f7265db0f9373f62"
+      },
+      "numerical": {
+        "passed": 74,
+        "xml_sha256": "1b47830c2a6237af9a9f64ba707b9d39d9994a703ee5c7be0ea1e7422d820238"
+      },
+      "separate_sqlite_lease": {
+        "log_sha256": "025ed4ce5a9c5fcb54a620633ea8361d4758b4caa5fc04c824873f7539215315",
+        "result": {
+          "actual_elapsed_seconds": 121.719217,
+          "contender_result": "REJECTED",
+          "owner_generation": 1,
+          "post_boundary_write": "WRITE_OK",
+          "sqlite_integrity": "ok"
+        }
+      }
+    },
+    "3.14.9": {
+      "cases": [
+        {
+          "case": "test_v7_open_midpoint_last_fraction[per_request-0.0]",
+          "observed": {
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "first_write": 0.0,
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_open_midpoint_last_fraction[per_request-900.0]",
+          "observed": {
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "first_write": 900.0,
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_open_midpoint_last_fraction[per_request-1799.75]",
+          "observed": {
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "first_write": 1799.75,
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_open_midpoint_last_fraction[persistent-0.0]",
+          "observed": {
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "first_write": 0.0,
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_open_midpoint_last_fraction[persistent-900.0]",
+          "observed": {
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "first_write": 900.0,
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_open_midpoint_last_fraction[persistent-1799.75]",
+          "observed": {
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "first_write": 1799.75,
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_definite_non_send[per_request-tcp]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 0,
+            "definitely_not_sent": 1,
+            "events": [
+              [
+                "TCP",
+                1799.75
+              ],
+              [
+                "SOCKET_CLOSE",
+                1800.25
+              ]
+            ],
+            "stage": "tcp",
+            "terminal": {
+              "confirmed_bytes": 0,
+              "kind": "NOT_SENT",
+              "reason": "DeadlineReached",
+              "sequence": 1,
+              "write_calls": 0
+            },
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_definite_non_send[per_request-tls]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 0,
+            "definitely_not_sent": 1,
+            "events": [
+              [
+                "TCP",
+                1799.75
+              ],
+              [
+                "TLS",
+                1799.75
+              ],
+              [
+                "SOCKET_CLOSE",
+                1800.25
+              ]
+            ],
+            "stage": "tls",
+            "terminal": {
+              "confirmed_bytes": 0,
+              "kind": "NOT_SENT",
+              "reason": "DeadlineReached",
+              "sequence": 1,
+              "write_calls": 0
+            },
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_definite_non_send[per_request-journal]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 0,
+            "definitely_not_sent": 1,
+            "events": [],
+            "stage": "journal",
+            "terminal": {
+              "confirmed_bytes": 0,
+              "kind": "NOT_SENT",
+              "reason": "DeadlineReached",
+              "sequence": 1,
+              "write_calls": 0
+            },
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_definite_non_send[per_request-recreate]",
+          "observed": {
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 1,
+            "events": [
+              [
+                "TCP",
+                0.0
+              ],
+              [
+                "TLS",
+                0.0
+              ],
+              [
+                "SOCKET_CLOSE",
+                0.0
+              ],
+              [
+                "TCP",
+                1799.75
+              ],
+              [
+                "SOCKET_CLOSE",
+                1800.25
+              ]
+            ],
+            "stage": "recreate",
+            "terminal": {
+              "confirmed_bytes": 0,
+              "kind": "NOT_SENT",
+              "reason": "DeadlineReached",
+              "sequence": 2,
+              "write_calls": 0
+            },
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_definite_non_send[per_request-exact]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 0,
+            "definitely_not_sent": 1,
+            "events": [
+              [
+                "TCP",
+                1799.75
+              ],
+              [
+                "TLS",
+                1799.75
+              ],
+              [
+                "SOCKET_CLOSE",
+                1800.0
+              ]
+            ],
+            "stage": "exact",
+            "terminal": {
+              "confirmed_bytes": 0,
+              "kind": "NOT_SENT",
+              "reason": "DeadlineReached",
+              "sequence": 1,
+              "write_calls": 0
+            },
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_definite_non_send[persistent-tcp]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 0,
+            "definitely_not_sent": 1,
+            "events": [
+              [
+                "TCP",
+                1799.75
+              ],
+              [
+                "SOCKET_CLOSE",
+                1800.25
+              ]
+            ],
+            "stage": "tcp",
+            "terminal": {
+              "confirmed_bytes": 0,
+              "kind": "NOT_SENT",
+              "reason": "DeadlineReached",
+              "sequence": 1,
+              "write_calls": 0
+            },
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_definite_non_send[persistent-tls]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 0,
+            "definitely_not_sent": 1,
+            "events": [
+              [
+                "TCP",
+                1799.75
+              ],
+              [
+                "TLS",
+                1799.75
+              ],
+              [
+                "SOCKET_CLOSE",
+                1800.25
+              ]
+            ],
+            "stage": "tls",
+            "terminal": {
+              "confirmed_bytes": 0,
+              "kind": "NOT_SENT",
+              "reason": "DeadlineReached",
+              "sequence": 1,
+              "write_calls": 0
+            },
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_definite_non_send[persistent-journal]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 0,
+            "definitely_not_sent": 1,
+            "events": [],
+            "stage": "journal",
+            "terminal": {
+              "confirmed_bytes": 0,
+              "kind": "NOT_SENT",
+              "reason": "DeadlineReached",
+              "sequence": 1,
+              "write_calls": 0
+            },
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_definite_non_send[persistent-recreate]",
+          "observed": {
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 1,
+            "events": [
+              [
+                "TCP",
+                0.0
+              ],
+              [
+                "TLS",
+                0.0
+              ],
+              [
+                "SOCKET_CLOSE",
+                0.0
+              ],
+              [
+                "TCP",
+                1799.75
+              ],
+              [
+                "SOCKET_CLOSE",
+                1800.25
+              ]
+            ],
+            "stage": "recreate",
+            "terminal": {
+              "confirmed_bytes": 0,
+              "kind": "NOT_SENT",
+              "reason": "DeadlineReached",
+              "sequence": 2,
+              "write_calls": 0
+            },
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_definite_non_send[persistent-exact]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 0,
+            "definitely_not_sent": 1,
+            "events": [
+              [
+                "TCP",
+                1799.75
+              ],
+              [
+                "TLS",
+                1799.75
+              ],
+              [
+                "SOCKET_CLOSE",
+                1800.0
+              ]
+            ],
+            "stage": "exact",
+            "terminal": {
+              "confirmed_bytes": 0,
+              "kind": "NOT_SENT",
+              "reason": "DeadlineReached",
+              "sequence": 1,
+              "write_calls": 0
+            },
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[per_request-precheck_race-DeadlineReached-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "precheck_race",
+            "terminal": {
+              "cause": "DeadlineReached",
+              "confirmed_bytes": 231,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1800.25
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[per_request-native_return_late-DeadlineReached-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "native_return_late",
+            "terminal": {
+              "cause": "DeadlineReached",
+              "confirmed_bytes": 231,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[per_request-partial_crosses-DeadlineReached-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "partial_crosses",
+            "terminal": {
+              "cause": "DeadlineReached",
+              "confirmed_bytes": 7,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[per_request-partial_then_reset-ConnectionResetError-2]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "partial_then_reset",
+            "terminal": {
+              "cause": "ConnectionResetError",
+              "confirmed_bytes": 7,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 2
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75,
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[per_request-readiness-DeadlineReached-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "readiness",
+            "terminal": {
+              "cause": "DeadlineReached",
+              "confirmed_bytes": 0,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[per_request-eof-SSLEOFError-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "eof",
+            "terminal": {
+              "cause": "SSLEOFError",
+              "confirmed_bytes": 0,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[per_request-reset-ConnectionResetError-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "reset",
+            "terminal": {
+              "cause": "ConnectionResetError",
+              "confirmed_bytes": 0,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[per_request-exception-RuntimeError-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "exception",
+            "terminal": {
+              "cause": "RuntimeError",
+              "confirmed_bytes": 0,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[per_request-owner-OwnerStop-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "owner",
+            "terminal": {
+              "cause": "OwnerStop",
+              "confirmed_bytes": 231,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[persistent-precheck_race-DeadlineReached-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "precheck_race",
+            "terminal": {
+              "cause": "DeadlineReached",
+              "confirmed_bytes": 231,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1800.25
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[persistent-native_return_late-DeadlineReached-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "native_return_late",
+            "terminal": {
+              "cause": "DeadlineReached",
+              "confirmed_bytes": 231,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[persistent-partial_crosses-DeadlineReached-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "partial_crosses",
+            "terminal": {
+              "cause": "DeadlineReached",
+              "confirmed_bytes": 7,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[persistent-partial_then_reset-ConnectionResetError-2]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "partial_then_reset",
+            "terminal": {
+              "cause": "ConnectionResetError",
+              "confirmed_bytes": 7,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 2
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75,
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[persistent-readiness-DeadlineReached-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "readiness",
+            "terminal": {
+              "cause": "DeadlineReached",
+              "confirmed_bytes": 0,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[persistent-eof-SSLEOFError-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "eof",
+            "terminal": {
+              "cause": "SSLEOFError",
+              "confirmed_bytes": 0,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[persistent-reset-ConnectionResetError-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "reset",
+            "terminal": {
+              "cause": "ConnectionResetError",
+              "confirmed_bytes": 0,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[persistent-exception-RuntimeError-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "exception",
+            "terminal": {
+              "cause": "RuntimeError",
+              "confirmed_bytes": 0,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_uncertainty_stops_without_replay[persistent-owner-OwnerStop-1]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "fault": "owner",
+            "terminal": {
+              "cause": "OwnerStop",
+              "confirmed_bytes": 231,
+              "kind": "TRANSMISSION_UNCERTAIN",
+              "reason": "TransmissionUncertain",
+              "sequence": 1,
+              "write_calls": 1
+            },
+            "uncertain_or_unresolved_writes": 1,
+            "write_ticks": [
+              1799.75
+            ]
+          }
+        },
+        {
+          "case": "test_v7_partial_continues_before_cutoff[per_request]",
+          "observed": {
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "terminal": {
+              "confirmed_bytes": 231,
+              "kind": "WRITTEN",
+              "reason": "LOCAL_WRITE_COMPLETE",
+              "sequence": 1,
+              "write_calls": 2
+            },
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_partial_continues_before_cutoff[persistent]",
+          "observed": {
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "terminal": {
+              "confirmed_bytes": 231,
+              "kind": "WRITTEN",
+              "reason": "LOCAL_WRITE_COMPLETE",
+              "sequence": 1,
+              "write_calls": 2
+            },
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_near_cutoff_connection_lifecycle[per_request-reuse]",
+          "observed": {
+            "confirmed_http_writes": 2,
+            "connections": 2,
+            "conservatively_charged_gets": 2,
+            "definitely_not_sent": 0,
+            "events": [
+              [
+                "TCP",
+                0.0
+              ],
+              [
+                "TLS",
+                0.0
+              ],
+              [
+                "SOCKET_CLOSE",
+                0.0
+              ],
+              [
+                "TCP",
+                1799.75
+              ],
+              [
+                "TLS",
+                1799.75
+              ],
+              [
+                "SOCKET_CLOSE",
+                1799.75
+              ]
+            ],
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_near_cutoff_connection_lifecycle[per_request-recreate]",
+          "observed": {
+            "confirmed_http_writes": 2,
+            "connections": 2,
+            "conservatively_charged_gets": 2,
+            "definitely_not_sent": 0,
+            "events": [
+              [
+                "TCP",
+                0.0
+              ],
+              [
+                "TLS",
+                0.0
+              ],
+              [
+                "SOCKET_CLOSE",
+                0.0
+              ],
+              [
+                "TCP",
+                1799.75
+              ],
+              [
+                "TLS",
+                1799.75
+              ],
+              [
+                "SOCKET_CLOSE",
+                1799.75
+              ]
+            ],
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_near_cutoff_connection_lifecycle[persistent-reuse]",
+          "observed": {
+            "confirmed_http_writes": 2,
+            "connections": 1,
+            "conservatively_charged_gets": 2,
+            "definitely_not_sent": 0,
+            "events": [
+              [
+                "TCP",
+                0.0
+              ],
+              [
+                "TLS",
+                0.0
+              ],
+              [
+                "SOCKET_CLOSE",
+                1799.75
+              ]
+            ],
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_near_cutoff_connection_lifecycle[persistent-recreate]",
+          "observed": {
+            "confirmed_http_writes": 2,
+            "connections": 2,
+            "conservatively_charged_gets": 2,
+            "definitely_not_sent": 0,
+            "events": [
+              [
+                "TCP",
+                0.0
+              ],
+              [
+                "TLS",
+                0.0
+              ],
+              [
+                "SOCKET_CLOSE",
+                0.0
+              ],
+              [
+                "TCP",
+                1799.75
+              ],
+              [
+                "TLS",
+                1799.75
+              ],
+              [
+                "SOCKET_CLOSE",
+                1799.75
+              ]
+            ],
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_charge_480_and_refuse_481_before_transport[per_request]",
+          "observed": {
+            "confirmed_http_writes": 480,
+            "conservatively_charged_gets": 480,
+            "definitely_not_sent": 0,
+            "rejected": "DeadlineBudgetExhausted",
+            "sends": 480,
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_charge_480_and_refuse_481_before_transport[persistent]",
+          "observed": {
+            "confirmed_http_writes": 480,
+            "conservatively_charged_gets": 480,
+            "definitely_not_sent": 0,
+            "rejected": "DeadlineBudgetExhausted",
+            "sends": 480,
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_http_failure_preserves_written_charge_retry_cannot_cross[per_request]",
+          "observed": {
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "result": {
+              "duplicates": 0,
+              "failures": 1,
+              "inserted": 0,
+              "non_retryable_failure": "DeadlineReached",
+              "status": "FAILED"
+            },
+            "sleeps": [
+              1.0
+            ],
+            "status": 503,
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_http_failure_preserves_written_charge_retry_cannot_cross[persistent]",
+          "observed": {
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "result": {
+              "duplicates": 0,
+              "failures": 1,
+              "inserted": 0,
+              "non_retryable_failure": "DeadlineReached",
+              "status": "FAILED"
+            },
+            "sleeps": [
+              1.0
+            ],
+            "status": 503,
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_failed_write_confirmation_never_allows_response_or_retry[per_request]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "durable_state": "RESERVED",
+            "responses": [],
+            "uncertain_or_unresolved_writes": 1
+          }
+        },
+        {
+          "case": "test_v7_failed_write_confirmation_never_allows_response_or_retry[persistent]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "durable_state": "RESERVED",
+            "responses": [],
+            "uncertain_or_unresolved_writes": 1
+          }
+        },
+        {
+          "case": "test_v7_abrupt_child_exit_preserves_charges[per_request-reservation]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "disposition": "RESERVED",
+            "exit": 73,
+            "phase": "reservation",
+            "uncertain_or_unresolved_writes": 1
+          }
+        },
+        {
+          "case": "test_v7_abrupt_child_exit_preserves_charges[per_request-write_entry]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "disposition": "RESERVED",
+            "exit": 73,
+            "phase": "write_entry",
+            "uncertain_or_unresolved_writes": 1
+          }
+        },
+        {
+          "case": "test_v7_abrupt_child_exit_preserves_charges[per_request-write_complete]",
+          "observed": {
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "disposition": "WRITTEN",
+            "exit": 73,
+            "phase": "write_complete",
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_abrupt_child_exit_preserves_charges[persistent-reservation]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "disposition": "RESERVED",
+            "exit": 73,
+            "phase": "reservation",
+            "uncertain_or_unresolved_writes": 1
+          }
+        },
+        {
+          "case": "test_v7_abrupt_child_exit_preserves_charges[persistent-write_entry]",
+          "observed": {
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "disposition": "RESERVED",
+            "exit": 73,
+            "phase": "write_entry",
+            "uncertain_or_unresolved_writes": 1
+          }
+        },
+        {
+          "case": "test_v7_abrupt_child_exit_preserves_charges[persistent-write_complete]",
+          "observed": {
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "disposition": "WRITTEN",
+            "exit": 73,
+            "phase": "write_complete",
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_shutdown_recorder_proves_v6_mismatch_and_v7_order[stop_in_per_request-6]",
+          "observed": {
+            "events": [
+              "DB_COMMIT",
+              "STARTING",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "RUNNING",
+              "DB_COMMIT",
+              "STOP_REQUESTED",
+              "DB_COMMIT",
+              "FINAL_CHECKPOINT",
+              "DB_COMMIT",
+              "STOPPED",
+              "STOPPED_CHECKPOINT",
+              "RELEASE",
+              "CLOSE",
+              "CLOSE",
+              "STOPPED_CHECKPOINT"
+            ],
+            "sent": 1,
+            "stop_reason": "TransmissionUncertain",
+            "version": 6
+          }
+        },
+        {
+          "case": "test_shutdown_recorder_proves_v6_mismatch_and_v7_order[stop_in_per_request-7]",
+          "observed": {
+            "events": [
+              "DB_COMMIT",
+              "STARTING",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "RUNNING",
+              "CLOSE",
+              "CLOSE",
+              "FENCED_FINAL",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "STOP_REQUESTED",
+              "DB_COMMIT",
+              "FINAL_CHECKPOINT",
+              "DB_COMMIT",
+              "STOPPED",
+              "STOPPED_CHECKPOINT",
+              "DB_COMMIT",
+              "RELEASE"
+            ],
+            "sent": 1,
+            "stop_reason": "TransmissionUncertain",
+            "version": 7
+          }
+        },
+        {
+          "case": "test_shutdown_recorder_proves_v6_mismatch_and_v7_order[stop_in_persistent-6]",
+          "observed": {
+            "events": [
+              "DB_COMMIT",
+              "STARTING",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "RUNNING",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "RUNNING",
+              "DB_COMMIT",
+              "STOP_REQUESTED",
+              "DB_COMMIT",
+              "FINAL_CHECKPOINT",
+              "DB_COMMIT",
+              "STOPPED",
+              "STOPPED_CHECKPOINT",
+              "RELEASE",
+              "CLOSE",
+              "CLOSE",
+              "STOPPED_CHECKPOINT"
+            ],
+            "sent": 3,
+            "stop_reason": "TransmissionUncertain",
+            "version": 6
+          }
+        },
+        {
+          "case": "test_shutdown_recorder_proves_v6_mismatch_and_v7_order[stop_in_persistent-7]",
+          "observed": {
+            "events": [
+              "DB_COMMIT",
+              "STARTING",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "RUNNING",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "RUNNING",
+              "CLOSE",
+              "CLOSE",
+              "FENCED_FINAL",
+              "DB_COMMIT",
+              "DB_COMMIT",
+              "STOP_REQUESTED",
+              "DB_COMMIT",
+              "FINAL_CHECKPOINT",
+              "DB_COMMIT",
+              "STOPPED",
+              "STOPPED_CHECKPOINT",
+              "DB_COMMIT",
+              "RELEASE"
+            ],
+            "sent": 3,
+            "stop_reason": "TransmissionUncertain",
+            "version": 7
+          }
+        },
+        {
+          "case": "test_v7_deadline_clips_backoff_without_new_attempt",
+          "observed": {
+            "backoff": [
+              0.25
+            ],
+            "charges": 1,
+            "stop_reason": "IMMUTABLE_DEADLINE"
+          }
+        },
+        {
+          "case": "test_v7_arm_intent_sync_crossing_allows_no_collection_admission",
+          "observed": {
+            "arm_disposition": "NOT_ADMITTED",
+            "collection_rows": 0,
+            "get_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_first_parsed_candle_not_committed_when_other_get_uncertain",
+          "observed": {
+            "cursor": null,
+            "observation_commits": 0,
+            "parsed_uncommitted": 1,
+            "stop_reason": "TransmissionUncertain"
+          }
+        },
+        {
+          "case": "test_restart_v7_with_original_window_and_no_replay[confirmed]",
+          "observed": {
+            "charged": 2,
+            "cutoff": 1800.0,
+            "incidents": [
+              "ABRUPT_OR_FAILED_SHUTDOWN",
+              "PREVIOUS_ATTEMPT_ABRUPT_OR_INCOMPLETE"
+            ],
+            "recovery": "RESUMED"
+          }
+        },
+        {
+          "case": "test_restart_v7_with_original_window_and_no_replay[unresolved]",
+          "observed": {
+            "cause": "unresolved",
+            "journal": [
+              "header",
+              "RESERVED",
+              "WRITTEN",
+              "RESERVED"
+            ],
+            "recovery": "DENIED"
+          }
+        },
+        {
+          "case": "test_restart_v7_with_original_window_and_no_replay[tampered]",
+          "observed": {
+            "cause": "tampered",
+            "journal": [
+              "header",
+              "RESERVED",
+              "WRITTEN"
+            ],
+            "recovery": "DENIED"
+          }
+        },
+        {
+          "case": "test_restart_v7_with_original_window_and_no_replay[different_boot]",
+          "observed": {
+            "cause": "different_boot",
+            "journal": [
+              "header",
+              "RESERVED",
+              "WRITTEN"
+            ],
+            "recovery": "DENIED"
+          }
+        },
+        {
+          "case": "test_ownership_loss_cannot_commit_or_release_successor",
+          "observed": {
+            "incident": "OWNERSHIP_LOST",
+            "stale_commits": 0,
+            "stale_release": false,
+            "successor_lease": 2
+          }
+        },
+        {
+          "case": "test_v7_authorization_binding_before_credential_access[pending]",
+          "observed": {
+            "calls": 0,
+            "credentials": [],
+            "revision": "pending"
+          }
+        },
+        {
+          "case": "test_v7_authorization_binding_before_credential_access[old]",
+          "observed": {
+            "calls": 0,
+            "credentials": [],
+            "revision": "old"
+          }
+        },
+        {
+          "case": "test_v7_frozen_workload_and_exact_windows_process_classification",
+          "observed": {
+            "discovery": "synthetic",
+            "frozen_gets": 480,
+            "same_root_contender": "INDEPENDENT_COLLECTOR",
+            "worker": "SELF_RUNNER"
+          }
+        },
+        {
+          "case": "test_v7_verified_loopback[per_request-accept]",
+          "observed": {
+            "case": "accept",
+            "confirmed_http_writes": 2,
+            "conservatively_charged_gets": 2,
+            "definitely_not_sent": 0,
+            "handshakes": 2,
+            "loopback_gets": 2,
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_verified_loopback[per_request-tls_cross]",
+          "observed": {
+            "case": "tls_cross",
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 0,
+            "definitely_not_sent": 1,
+            "handshakes": 1,
+            "loopback_gets": 0,
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_verified_loopback[per_request-response_cross]",
+          "observed": {
+            "case": "response_cross",
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "handshakes": 1,
+            "loopback_gets": 1,
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_verified_loopback[persistent-accept]",
+          "observed": {
+            "case": "accept",
+            "confirmed_http_writes": 2,
+            "conservatively_charged_gets": 2,
+            "definitely_not_sent": 0,
+            "handshakes": 1,
+            "loopback_gets": 2,
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_verified_loopback[persistent-tls_cross]",
+          "observed": {
+            "case": "tls_cross",
+            "confirmed_http_writes": 0,
+            "conservatively_charged_gets": 0,
+            "definitely_not_sent": 1,
+            "handshakes": 1,
+            "loopback_gets": 0,
+            "uncertain_or_unresolved_writes": 0
+          }
+        },
+        {
+          "case": "test_v7_verified_loopback[persistent-response_cross]",
+          "observed": {
+            "case": "response_cross",
+            "confirmed_http_writes": 1,
+            "conservatively_charged_gets": 1,
+            "definitely_not_sent": 0,
+            "handshakes": 1,
+            "loopback_gets": 1,
+            "uncertain_or_unresolved_writes": 0
+          }
+        }
+      ],
+      "full": {
+        "failed": 0,
+        "passed": 594,
+        "skipped": 1,
+        "xml_sha256": "f8d2bea7d50e1b75ac48f6e2da802a18313dc74916c76f92a8e6c5865b995da0"
+      },
+      "numerical": {
+        "passed": 74,
+        "xml_sha256": "1350724a3832cfc8cccd7c9a8b3e35a731a08d0ab4d198c1c3512fb778cc68d0"
+      },
+      "separate_sqlite_lease": {
+        "log_sha256": "53adb099780f3c144df85842f770281d83166cb9b84acac74562f48ec5c721c4",
+        "result": {
+          "actual_elapsed_seconds": 121.692633,
+          "contender_result": "REJECTED",
+          "owner_generation": 1,
+          "post_boundary_write": "WRITE_OK",
+          "sqlite_integrity": "ok"
+        }
+      }
+    }
+  },
+  "schema": "RAGNATELA_R6_5_5_V7_OFFLINE_OBSERVED_CASES_V1",
+  "scope": "synthetic-only or local HTTPS, no OANDA traffic",
+  "tree": "fa70a3853b487e9fe6c75b1c2ea3c719c9822f23"
+}

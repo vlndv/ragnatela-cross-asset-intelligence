@@ -1,0 +1,112 @@
+{
+  "actual_target_host_preflight": "NOT_RUN_NOT_QUALIFIED",
+  "approved_timestamp": null,
+  "authorization_schema": "RAGNATELA_R6_5_5_OWNER_AUTHORIZATION_V6",
+  "branch": "research/r6-5-5-deadline-closure-v7-qualified",
+  "candidate_commit": "25672118885c224f22144c8c7e3dcace4d73d7d3",
+  "candidate_file_sha256": {
+    "src/ragnatela/cli.py": "ef05e702e03d2113e3536ba8afca60ba52323dd3f8074d2f3889adb1effda409",
+    "src/ragnatela/observatory_service.py": "b9c82c2235cb6a541ed14f3a0864331281fc90e0ec39d0cb577dcb35dcbee75a",
+    "src/ragnatela/process_conflicts_v5.py": "13ec9fdaed10180b7112a5c441e9bb2027c14e8a5842ec7597f728a065e0a3d0",
+    "src/ragnatela/r6_5_1_runner.py": "7b1d00d2ef6e1fe3497d8b80a518e51d3cbc5c3bf99ac431337a55dad0a9d716",
+    "src/ragnatela/r6_5_5_v7_runner.py": "f718a1992b9a520e367107d512b23068a471c12d132132b6389989461dcbb7ee",
+    "src/ragnatela/r6_5_deadline.py": "dfeae97966e1321a27e6a8d6f2e146d52aeb90e1b10824200502a5be1e38fabc",
+    "tests/test_r6_5_5_closure.py": "a229964bd41a15274fd44b98deb81b665b74887a700d1fedf006088551d5ac77"
+  },
+  "candidate_tree": "fa70a3853b487e9fe6c75b1c2ea3c719c9822f23",
+  "classification": "R6_5_5_DEADLINE_CLOSURE_ENGINEERING_PASS",
+  "decision": "PENDING_OWNER_DECISION",
+  "dependency_advisory_cache": {
+    "3.11": {
+      "active_advisories": [],
+      "missing": [],
+      "snapshot_dates": [
+        "Mon, 07 Dec 2026 16:59:16 GMT"
+      ],
+      "versions": 14
+    },
+    "3.14": {
+      "active_advisories": [],
+      "missing": [],
+      "snapshot_dates": [
+        "Mon, 07 Dec 2026 16:59:16 GMT"
+      ],
+      "versions": 14
+    }
+  },
+  "documentation_file_sha256": {
+    "R6_5_5_CLOSURE_EXECUTIVE_REPORT.md": "56c9b9694b41196e207b4004a02b703c9e4840fc3af02d79e9d5e56ade55628e",
+    "R6_5_5_DEADLINE_CONTRACT_DECISION.md": "e0e867f0f2ee615329b8b91e897fcdd109b340426320f95bac1f6b5b1345a527",
+    "R6_5_5_DEADLINE_FAULT_MATRIX.md": "4c661ff6c8c8c1e502bc4041ef4e09e1bd84b49dc686b72ed95d9a0bd7b3fb45",
+    "R6_5_5_FINAL_ENGINEERING_QUALIFICATION.md": "5de3c6eff25348cb69cb79de721b645e40f52c48de361517cc5489f505d544de",
+    "R6_5_5_FULL_REGRESSION_RESULTS.md": "84146ea8e75b2b6f2930e06c66c118f560f21c3695f6d6b33f795bee26072f7c",
+    "R6_5_5_GET_BUDGET_ACCOUNTING.md": "d83da55a3f4d34651e3f7afa40d3cb7c23cff672044fb6e89dabd15d512a0978",
+    "R6_5_5_PENDING_OWNER_AUTHORIZATION.json": "5a7bd7274a3f3b444280f68074af17f3d3d8e049638ab1cb176a20c9b78c6eee",
+    "R6_5_5_RECOVERY_AND_FENCING_VALIDATION.md": "587b58950dbbfdaac2f9abece41c55812c26b31f03c43522df9bed442695394c",
+    "R6_5_5_SECURITY_AUDIT.md": "e9723ab2bda4dfb262d9704e1038e296cc677ac63e487378bee0f720835abcdb",
+    "R6_5_5_SHUTDOWN_ORDER_AUDIT.md": "61c3f98075bb760fdc149c2710ce669f0948ccfa7361b4d9ae6fb5d8b39ced63",
+    "R6_5_5_SHUTDOWN_ORDER_TESTS.md": "c0f111e35b65de9b645c8b0b934eb233b5b4cfb793c41d1da1f433b335e1b6ca",
+    "R6_5_5_TRANSMISSION_STATE_MACHINE.md": "9a00a71c21f32e34be7dfb1d3c17c375976ddf4cf6e2a69428b545de6cae10fe",
+    "R6_5_5_V7_PROTOCOL.md": "fcd64a574417e1325a446bb94f6e88c4cdb652eb6a8a73994169c595616e2dcf",
+    "files_changed.txt": "c837de293ef1a7e53e5efb2e8323912c520390e655f889009438cf0e3d654f33",
+    "observed-case-results.json": "dee991fbd85b8609cad11d27ab94e60bce9eb51a1d95223d717016c0d6469bed"
+  },
+  "documentation_identity": "Read separately from the documentation commit and tree. The manifest cannot contain the hash of its own commit.",
+  "historical_documentation_parent": "32be854dc9df58ef7d872618d27ad9600ea8b9d8",
+  "live_oanda_gets": 0,
+  "live_root_present": false,
+  "oanda_credential_accessed": false,
+  "operational_collector_started": false,
+  "packages": {
+    "candidate": "25672118885c224f22144c8c7e3dcace4d73d7d3",
+    "sdist_changed_paths": 7,
+    "sha256": {
+      "ragnatela_cross_asset_intelligence-1.4.1.dev0-py3-none-any.whl": "360ec12d4d93fc200c66c959c3897c7c9bb3054a88cc5452722f23800e1f0d4e",
+      "ragnatela_cross_asset_intelligence-1.4.1.dev0.tar.gz": "856f8eee92d73eaa2d86a8e3ad36d6511d028bd47560e043d4d865b8da9c6f89"
+    },
+    "wheel_modules": 64
+  },
+  "pending_draft_file_sha256": "5a7bd7274a3f3b444280f68074af17f3d3d8e049638ab1cb176a20c9b78c6eee",
+  "physical_egress_certified": false,
+  "preservation": {
+    "old_bound_roots_absent": true,
+    "original_v5_receipt_canonical_sha256": "c685b58def7e1463f94e668260451683b9d6a92680aa230509ebe314a623e024",
+    "owner_report_hashes_matched": true,
+    "v6_executable_commit": "f75ec89fabbf81388b48283f1ba2e72a6f18db99",
+    "v6_executable_tree": "ebbe37fb2f50fdea41e0b753985bc9f5d4c42cc6"
+  },
+  "private_evidence_root_identity": "2b32c923aa90bade5492fea168b565492695f393d85e6fa337f0ed1b122afc9c",
+  "proposed_run": "R6-5-5-V7-LIVE-AB-PROPOSED-001",
+  "protocol": "RAGNATELA_R6_5_5_LIVE_TRANSPORT_AB_V7",
+  "protocol_fingerprint": "6737f9224ad1b10a5043ce10263aa1d251922fae3c14ad1a4df43545300e3f4d",
+  "qualification_local_receipt_sha256": {
+    "archive-evidence.json": "a82055a742c79ec3c82a7e540a766c9be651589c68877bba94fef408a7de16ef",
+    "bandit-changed.json": "190fafdde1a988fcdb4e1c2d8773f052db257874235de5c8abed532c175f6ad3",
+    "bandit-src-high.json": "76a2e77ca096e4676dd3db9ff7393496a26a68770cd0399ba29970074b6b2a71",
+    "compile.log": "be64ce9398a1dbd8c91bc4fe83ba1651eba458a3892c181c2cbbbf5d6fc1d2b2",
+    "full-311.xml": "288e062cb137d65bc0cde4e30ac4aba6eb389a3b5ef02a51f7265db0f9373f62",
+    "full-314.xml": "f8d2bea7d50e1b75ac48f6e2da802a18313dc74916c76f92a8e6c5865b995da0",
+    "install-pass-311.log": "984d6776555a153b3bf3a0ea2ede24bab776c5f2be268e930d6d9c682a754f5d",
+    "install-pass-314.log": "c20b491283c549213a00acac4a17dabc943c6de6870a3e490934a51da2550732",
+    "numerical-311.xml": "1b47830c2a6237af9a9f64ba707b9d39d9994a703ee5c7be0ea1e7422d820238",
+    "numerical-314.xml": "1350724a3832cfc8cccd7c9a8b3e35a731a08d0ab4d198c1c3512fb778cc68d0",
+    "ruff-check.log": "af352a86840ad0af3d37ea0d9197f868363a6dac6b1c2ef5d2722f6b41d2d9af",
+    "ruff-format.log": "434f4a82bdd9fe39a96b9b1b3db7f608d366843d4f1c47fc243a2318842ac4b2",
+    "ruff-unchanged-baseline.log": "55fb23b31c9422f10e162263745852a463da900f9649c531d414a04abd292778",
+    "secret-scan-code.json": "590f508ce9ece639f147c2e6874afec56443542bbd4f891c7690c990b1f698f7",
+    "twine.log": "5a8e655018ac9dbaf13f9f9fd634fccb255f0778ac7e63b78c26d488184c277a"
+  },
+  "schema": "RAGNATELA_R6_5_5_CLOSURE_MANIFEST_V1",
+  "source_fixture_verification": {
+    "commit": "25672118885c224f22144c8c7e3dcace4d73d7d3",
+    "exact_source_and_test_blobs": 103,
+    "pinned_fixture_sha256": {
+      "tests/fixtures/ragnatela_r1r2/h10_20260921.json": "9c9b274a7137714464babeebcb262e3a1ee3e94be3c22d81fc090b806c511e80",
+      "tests/fixtures/ragnatela_r1r2/h15_20150928.json": "a9388fee7e6247b9ca2e1fdddf6f29d48af1ec2de65abcbc9fdb5760fad8f095",
+      "tests/fixtures/ragnatela_r1r4/synthetic_metals.json": "bcd84f23b0c45ade8d486def6679a52e5e9f774a68b8a28678142d7e56287510"
+    },
+    "tree": "fa70a3853b487e9fe6c75b1c2ea3c719c9822f23"
+  },
+  "state_root_identity": "88a73ea661fe2db2a317948580f6be8be5a4f3ac3cddbc484989751e9168a347",
+  "task": "RAGNATELA_R6_5_5_ENGINEERING_CLOSURE_V1"
+}
