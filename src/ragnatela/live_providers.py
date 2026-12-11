@@ -25,6 +25,7 @@ from uuid import uuid4
 from ragnatela.observatory_contracts import (
     DataQuality,
     MarketStatus,
+    NonRetryableCollectionError,
     ObservationRecord,
     iso,
     utc,
@@ -188,6 +189,9 @@ class ReadOnlyHttpsTransport:
             finally:
                 connection.close()
                 details["connection_state"] = "CLOSED_AFTER_REQUEST"
+        except NonRetryableCollectionError as exc:
+            details["failure_class"] = type(exc).__name__
+            raise
         except TimeoutError as exc:
             details.update({"error_type": type(exc).__name__, "failure_class": "CLIENT_TIMEOUT"})
             raise ReadOnlyTransportError("provider request failed") from exc
@@ -443,6 +447,11 @@ class PersistentReadOnlyHttpsTransport(ReadOnlyHttpsTransport):
                         details["failure_class"] = "REDIRECT_REJECTED"
                         raise ReadOnlyTransportError("provider redirect rejected")
                     outcome = "SUCCESS"
+                except NonRetryableCollectionError as exc:
+                    reason = type(exc).__name__
+                    details.update(failure_class=reason, connection_invalidated_reason=reason)
+                    self._invalidate(reason)
+                    raise
                 except TimeoutError as exc:
                     details.update({"error_type": type(exc).__name__, "failure_class": "CLIENT_TIMEOUT"})
                     details["connection_invalidated_reason"] = "CLIENT_TIMEOUT"

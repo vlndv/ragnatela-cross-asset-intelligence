@@ -20,7 +20,7 @@ from uuid import uuid4
 
 from ragnatela.canonical import canonical_json_bytes
 from ragnatela.observatory_config import ObservatoryConfig
-from ragnatela.observatory_contracts import iso
+from ragnatela.observatory_contracts import NonRetryableCollectionError, iso
 from ragnatela.observatory_providers import ObservatoryProvider, validate_batch
 from ragnatela.observatory_storage import ObservatoryStore
 from ragnatela.ownership import (
@@ -356,6 +356,8 @@ class CollectorService:
             except Exception as exc:  # noqa: BLE001 - provider boundary deliberately contains failures
                 self._persist_request_ledger(store, provider, retry_count=attempt, failed=True)
                 failure = exc
+                if isinstance(exc, NonRetryableCollectionError):
+                    break
                 if attempt < self.config.reconnect_attempts:
                     self.sleeper(self.config.reconnect_base_seconds * (2**attempt))
         if failure is None:
@@ -381,7 +383,10 @@ class CollectorService:
             failures=1,
             details={"error": reason},
         )
-        return {"status": "FAILED", "inserted": 0, "duplicates": 0, "failures": 1}
+        result: dict[str, int | str] = {"status": "FAILED", "inserted": 0, "duplicates": 0, "failures": 1}
+        if isinstance(failure, NonRetryableCollectionError):
+            result["non_retryable_failure"] = type(failure).__name__
+        return result
 
     def run_once(
         self, store: ObservatoryStore, *, as_of: datetime | None = None, heartbeat_state: str = "RUNNING"

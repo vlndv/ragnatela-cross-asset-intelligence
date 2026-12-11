@@ -47,6 +47,10 @@ def fingerprint(domain: str, payload: dict[str, Any]) -> str:
     return sha256(canonical_json_bytes({"domain": domain, "payload": payload})).hexdigest()
 
 
+class NonRetryableCollectionError(RuntimeError):
+    """A collection boundary cannot be replayed safely; persist its failure."""
+
+
 class DataQuality(str, Enum):
     QUALIFIED = "QUALIFIED"
     PARTIAL = "PARTIAL"

@@ -29,6 +29,7 @@ from ragnatela.provider_registry import configured_providers
 from ragnatela.r6_5_2_runner import run_from_cli as run_r6_5_2_live_ab
 from ragnatela.r6_5_3_runner import run_from_cli as run_r6_5_3_live_ab
 from ragnatela.r6_5_4_runner import run_from_cli as run_r6_5_4_live_ab
+from ragnatela.r6_5_5_runner import run_from_cli as run_r6_5_5_live_ab
 from ragnatela.r6_endurance import (
     R6_FULL_DURATION_SECONDS,
     R6_SMOKE_AUTHORIZATION,
@@ -146,6 +147,22 @@ def parser() -> argparse.ArgumentParser:
     r654.add_argument("--candidate-commit", required=True)
     r654.add_argument("--candidate-tree", required=True)
     r654.add_argument("--resume", action="store_true")
+    r655 = commands.add_parser(
+        "r6-5-5-live-ab-run",
+        help="run the V6 receipt-gated OANDA comparison with a monotonic TLS write guard",
+        allow_abbrev=False,
+    )
+    for flag in (
+        "--run-id",
+        "--state-root",
+        "--evidence-root",
+        "--authorization-receipt",
+        "--repository-root",
+        "--candidate-commit",
+        "--candidate-tree",
+    ):
+        r655.add_argument(flag, required=True)
+    r655.add_argument("--resume", action="store_true")
     commands.add_parser("observatory-status")
     commands.add_parser("observatory-stop")
     commands.add_parser("provider-health")
@@ -230,6 +247,7 @@ def main(argv: list[str] | None = None) -> int:
                 "r6-5-2-live-ab-run",
                 "r6-5-3-live-ab-run",
                 "r6-5-4-live-ab-run",
+                "r6-5-5-live-ab-run",
             }
             and args.state_root
         ):
@@ -338,6 +356,7 @@ def main(argv: list[str] | None = None) -> int:
             "r6-5-2-live-ab-run",
             "r6-5-3-live-ab-run",
             "r6-5-4-live-ab-run",
+            "r6-5-5-live-ab-run",
         }:
             evidence_root = Path(args.evidence_root)
             receipt = Path(args.authorization_receipt)
@@ -347,6 +366,7 @@ def main(argv: list[str] | None = None) -> int:
             runner = {
                 "r6-5-3-live-ab-run": run_r6_5_3_live_ab,
                 "r6-5-4-live-ab-run": run_r6_5_4_live_ab,
+                "r6-5-5-live-ab-run": run_r6_5_5_live_ab,
             }.get(args.command, run_r6_5_2_live_ab)
             return _write(
                 runner(

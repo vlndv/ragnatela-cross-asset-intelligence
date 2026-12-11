@@ -7,6 +7,7 @@ occur only after every immutable preflight gate has succeeded.
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import shutil
@@ -40,7 +41,13 @@ from ragnatela.observatory_storage import ObservatoryStore
 from ragnatela.ownership import CollectorOwnership, OwnershipSupervisor
 from ragnatela.process_conflicts import probe_conflicts
 from ragnatela.process_conflicts_v4 import WINDOWS_LAUNCH_POLICY_V4, probe_conflicts_v4
-from ragnatela.process_conflicts_v5 import WINDOWS_HOST_POLICY_V5, audit_conflicts_v5
+from ragnatela.process_conflicts_v5 import R655_COMMAND, WINDOWS_HOST_POLICY_V5, audit_conflicts_v5
+from ragnatela.r6_5_deadline import (
+    DEADLINE_POLICY,
+    HardDeadlineBudget,
+    HardDeadlineTransport,
+    TransmissionDeadline,
+)
 from ragnatela.r6_5_live_ab import (
     R65_ALLOWED_PATHS,
     R65_BLOCK_COUNT,
@@ -86,6 +93,8 @@ R653_PROTOCOL_ID = "RAGNATELA_R6_5_3_LIVE_TRANSPORT_AB_V4"
 R653_AUTHORIZATION_SCHEMA = "RAGNATELA_R6_5_3_OWNER_AUTHORIZATION_V3"
 R654_PROTOCOL_ID = "RAGNATELA_R6_5_4_LIVE_TRANSPORT_AB_V5"
 R654_AUTHORIZATION_SCHEMA = "RAGNATELA_R6_5_4_OWNER_AUTHORIZATION_V4"
+R655_PROTOCOL_ID = "RAGNATELA_R6_5_5_LIVE_TRANSPORT_AB_V6"
+R655_AUTHORIZATION_SCHEMA = "RAGNATELA_R6_5_5_OWNER_AUTHORIZATION_V5"
 R651_CONFLICT_POLICY = "EXACT_COMMAND_STATE_ROOT_AND_SQLITE_OWNERSHIP_V3"
 _SHA_PATTERN = re.compile(r"^[0-9a-f]{40}$")
 
@@ -219,10 +228,26 @@ class R654Protocol(R651Protocol):
     classification_prefix = "R6_5_4"
 
 
+class R655Protocol(R651Protocol):
+    __slots__ = ()
+    identity = R655_PROTOCOL_ID
+    authorization_schema = R655_AUTHORIZATION_SCHEMA
+    conflict_policy = WINDOWS_HOST_POLICY_V5
+    stop_conditions = "RAGNATELA_R6_5_5_STOP_CONDITIONS_V6"
+    service_id = "RAGNATELA_R6_5_5_LIVE_AB"
+    checkpoint_schema = "RAGNATELA_R6_5_5_CHECKPOINT_V5"
+    result_schema = "RAGNATELA_R6_5_5_RESULT_V5"
+    manifest_schema = "RAGNATELA_R6_5_5_EVIDENCE_MANIFEST_V5"
+    classification_prefix = "R6_5_5"
+
+    def payload(self) -> dict[str, Any]:
+        return {**super().payload(), "deadline_transmission_policy": DEADLINE_POLICY}
+
+
 def authorization_draft(
     *, protocol: R651Protocol, run_id: str, state_root: Path, evidence_root: Path
 ) -> dict[str, Any]:
-    return {
+    result = {
         "schema": protocol.authorization_schema,
         "decision": R651_AUTHORIZATION_PENDING,
         "approved_timestamp": None,
@@ -250,6 +275,9 @@ def authorization_draft(
         "expenditure_ceiling_usd": "0",
         "trading_execution_authority": R65_TRADING_AUTHORITY,
     }
+    if isinstance(protocol, R655Protocol):
+        result["deadline_transmission_policy"] = DEADLINE_POLICY
+    return result
 
 
 def _approval_timestamp(value: object, now: datetime) -> datetime:
@@ -385,7 +413,10 @@ def _check_process_conflicts(
     if is_v5:
         if probe is not None:
             raise AuthorizationError("V5 requires the versioned process and ownership probe")
-        conflicts, discovery = audit_conflicts_v5(run_id, state_root)
+        if isinstance(protocol, R655Protocol):
+            conflicts, discovery = audit_conflicts_v5(run_id, state_root, expected_command=R655_COMMAND)
+        else:
+            conflicts, discovery = audit_conflicts_v5(run_id, state_root)
     else:
         selected = probe if probe is not None else (probe_conflicts_v4 if is_v4 else default_conflict_probe)
         conflicts = tuple(selected(run_id, state_root))
@@ -599,6 +630,76 @@ def default_provider_factory(
     return provider
 
 
+def _v6_provider(
+    material: SecretMaterial,
+    policy: HttpsConnectionPolicy,
+    budget: HardDeadlineBudget,
+    clock: Callable[[], datetime],
+) -> OandaPracticeCandlesProvider:
+    provider = OandaPracticeCandlesProvider(
+        material.value, count=R65_CANDLE_COUNT, connection_policy=policy, clock=clock
+    )
+    provider.minimum_interval_seconds = 0.0
+    transport = HardDeadlineTransport(provider.transport, policy=policy, budget=budget)
+    provider.transport.connection_factory = transport.connection
+    provider.transport = transport
+    return provider
+
+
+def _windows_boot_marker() -> str | None:
+    """Corroborate continuity for recovery, never reconstruct an elapsed budget from UTC."""
+    if os.name != "nt":
+        return None
+    path = (
+        Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    )
+    if not path.is_absolute():
+        return None
+    command = (
+        "$e = Get-WinEvent -FilterHashtable "
+        "@{LogName='System';ProviderName='Microsoft-Windows-Kernel-General';Id=12} -MaxEvents 1 -ErrorAction Stop; "
+        "'{0}:{1}' -f $e.RecordId,$e.TimeCreated.ToUniversalTime().Ticks"
+    )
+    try:
+        result = subprocess.run(
+            [str(path), "-NoProfile", "-NonInteractive", "-Command", command],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=8,
+        ).stdout.strip()
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        return None
+    return result if re.fullmatch(r"\d+:\d+", result) else None
+
+
+def _v6_clock_window(
+    start: datetime,
+    utc_deadline: datetime,
+    monotonic: Callable[[], float],
+    boot_marker: str | None,
+    prior: Mapping[str, Any] | None,
+) -> tuple[float, TransmissionDeadline]:
+    now = monotonic()
+    if prior is None:
+        if not math.isfinite(now):
+            raise AuthorizationError("invalid V6 monotonic clock")
+        return now, TransmissionDeadline(now + R65_DURATION_SECONDS, monotonic)
+    since, cutoff = prior.get("monotonic_start"), prior.get("monotonic_deadline")
+    if (
+        boot_marker is None
+        or prior.get("windows_boot_marker") != boot_marker
+        or type(since) not in (float, int)
+        or type(cutoff) not in (float, int)
+        or not all(math.isfinite(x) for x in (since, cutoff, now))
+        or cutoff != since + R65_DURATION_SECONDS
+        or not since <= now < cutoff
+        or utc_deadline != start + timedelta(seconds=R65_DURATION_SECONDS)
+    ):
+        raise AuthorizationError("V6 recovery cannot prove the original unexpired same-boot deadline")
+    return since, TransmissionDeadline(cutoff, monotonic)
+
+
 def load_authorized_oanda_credential() -> SecretMaterial | None:
     """Select only the receipt-approved Windows credential source and target."""
     return load_oanda_credential(
@@ -688,6 +789,9 @@ def run_live_ab(
         if not Path(root).is_absolute():
             raise ValueError("all R6.5.2 execution paths must be absolute")
     protocol = protocol_type(candidate_commit, candidate_tree)
+    hard_cutoff = isinstance(protocol, R655Protocol)
+    if hard_cutoff and provider_factory is not default_provider_factory:
+        raise AuthorizationError("V6 requires its versioned guarded HTTPS provider")
     receipt = _read_json(receipt_path)
     checkpoint_path = evidence_root / "checkpoint.json"
     if resume:
@@ -705,7 +809,7 @@ def run_live_ab(
         )
         started_at = datetime.fromisoformat(str(checkpoint["started_at"])).astimezone(UTC)
         deadline = datetime.fromisoformat(str(checkpoint["immutable_deadline"])).astimezone(UTC)
-        completed = list(checkpoint.get("completed_arms", []))
+        completed = [dict(row) for row in checkpoint.get("completed_arms", [])]
         for row in completed:
             if row.get("status") == "IN_PROGRESS":
                 row["status"] = "INTERRUPTED_NO_REPLAY"
@@ -730,11 +834,54 @@ def run_live_ab(
         started_at = utc_clock().astimezone(UTC)
         deadline = started_at + timedelta(seconds=R65_DURATION_SECONDS)
         completed: list[dict[str, Any]] = []
-    started_monotonic = monotonic()
-    remaining_seconds = max(0.0, (deadline - utc_clock().astimezone(UTC)).total_seconds())
-    deadline_monotonic = started_monotonic + remaining_seconds
+    hard_budget = None
+    boot_marker = None
+    resume_journal_sha256 = None
+    if hard_cutoff:
+        boot_marker = _windows_boot_marker()
+        if not resume:
+            started_at = utc_clock().astimezone(UTC)
+            deadline = started_at + timedelta(seconds=R65_DURATION_SECONDS)
+        started_monotonic, write_deadline = _v6_clock_window(
+            started_at, deadline, monotonic, boot_marker, checkpoint if resume else None
+        )
+        deadline_monotonic = write_deadline.cutoff
+        journal_path = evidence_root / "get-budget.jsonl"
+        if resume:
+            resume_journal_sha256 = sha256(journal_path.read_bytes()).hexdigest()
+        hard_budget = HardDeadlineBudget(
+            journal_path,
+            write_deadline,
+            binding=f"{preflight_evidence.receipt_sha256}:{deadline_monotonic}",
+            restore=resume,
+        )
+        if resume and hard_budget.used < int(checkpoint.get("conservatively_charged_gets", 0)):
+            raise AuthorizationError("V6 durable GET journal lost checkpointed charges")
+        write_deadline.require_open()
+    else:
+        started_monotonic = monotonic()
+        remaining_seconds = max(0.0, (deadline - utc_clock().astimezone(UTC)).total_seconds())
+        deadline_monotonic = started_monotonic + remaining_seconds
+
+    def deadline_reached() -> bool:
+        return monotonic() >= deadline_monotonic or (not hard_cutoff and utc_clock() >= deadline)
+
+    def bounded_retry_sleep(seconds: float) -> None:
+        if hard_cutoff:
+            seconds = min(seconds, max(0.0, deadline_monotonic - monotonic()))
+        sleeper(seconds)
 
     def save_checkpoint(state: str, transmitted_gets: int) -> None:
+        extra = {}
+        if hard_budget is not None:
+            summary = hard_budget.summary()
+            transmitted_gets = summary["confirmed_http_writes"]
+            extra = {
+                **summary,
+                "monotonic_start": started_monotonic,
+                "monotonic_deadline": deadline_monotonic,
+                "windows_boot_marker": boot_marker,
+            }
         _write_json_atomic(
             checkpoint_path,
             {
@@ -746,12 +893,14 @@ def run_live_ab(
                 "transmitted_gets": transmitted_gets,
                 "receipt_sha256": preflight_evidence.receipt_sha256,
                 "state": state,
+                **extra,
             },
         )
 
-    save_checkpoint(
-        "PREFLIGHT_PASSED_BEFORE_CREDENTIAL", int(checkpoint.get("transmitted_gets", 0)) if resume else 0
-    )
+    if not (hard_cutoff and resume):
+        save_checkpoint(
+            "PREFLIGHT_PASSED_BEFORE_CREDENTIAL", int(checkpoint.get("transmitted_gets", 0)) if resume else 0
+        )
 
     # This is deliberately the first credential access point.
     material = credential_loader()
@@ -770,14 +919,22 @@ def run_live_ab(
         circuit_reset_seconds=R65_CIRCUIT_RESET_SECONDS,
     )
     config.ensure_directories()
-    budget = DurableRequestBudget(
-        R65_MAX_GET_ATTEMPTS,
-        evidence_root / "get-budget.jsonl",
-        admission_guard=lambda: monotonic() < deadline_monotonic and utc_clock() < deadline,
-        restore=resume,
+    budget = (
+        hard_budget
+        if hard_budget is not None
+        else DurableRequestBudget(
+            R65_MAX_GET_ATTEMPTS,
+            evidence_root / "get-budget.jsonl",
+            admission_guard=lambda: monotonic() < deadline_monotonic and utc_clock() < deadline,
+            restore=resume,
+        )
     )
     providers = {
-        policy: provider_factory(material, policy, budget, utc_clock)
+        policy: (
+            _v6_provider(material, policy, hard_budget, utc_clock)
+            if hard_budget is not None
+            else provider_factory(material, policy, budget, utc_clock)
+        )
         for policy in (R65_CONTROL, R65_EXPERIMENTAL)
     }
     services = {
@@ -785,7 +942,7 @@ def run_live_ab(
             config,
             (provider,),
             clock=utc_clock,
-            sleeper=sleeper,
+            sleeper=bounded_retry_sleep if hard_cutoff else sleeper,
         )
         for policy, provider in providers.items()
     }
@@ -814,6 +971,15 @@ def run_live_ab(
             resources.enter_context(ownership)
             if ownership.fence is None:
                 raise RuntimeError("ownership acquisition returned no fence")
+            if (
+                hard_budget is not None
+                and resume
+                and (
+                    _read_json(checkpoint_path) != checkpoint
+                    or sha256(hard_budget.path.read_bytes()).hexdigest() != resume_journal_sha256
+                )
+            ):
+                raise AuthorizationError("V6 checkpoint or GET journal changed before ownership acquisition")
             store = resources.enter_context(
                 ObservatoryStore.open_collector(config.database_path, ownership.fence, clock=utc_clock)
             )
@@ -835,7 +1001,7 @@ def run_live_ab(
                 arm_key = (arm.block, arm.position)
                 if any((row.get("block"), row.get("position")) == arm_key for row in completed):
                     continue
-                if monotonic() >= deadline_monotonic or utc_clock() >= deadline:
+                if deadline_reached():
                     stop_reason = "IMMUTABLE_DEADLINE"
                     break
                 if config.stop_path.exists() or stop_event.is_set():
@@ -851,9 +1017,13 @@ def run_live_ab(
                     except Exception:  # noqa: BLE001 - clock safety fails closed without new GETs
                         stop_reason = "CLOCK_SAFETY_FAILURE"
                         break
-                target_utc = started_at + timedelta(seconds=arm.offset_seconds)
-                seconds_until_target = (target_utc - utc_clock().astimezone(UTC)).total_seconds()
-                target = monotonic() + max(0.0, seconds_until_target)
+                if hard_cutoff:
+                    target = started_monotonic + arm.offset_seconds
+                    seconds_until_target = target - monotonic()
+                else:
+                    target_utc = started_at + timedelta(seconds=arm.offset_seconds)
+                    seconds_until_target = (target_utc - utc_clock().astimezone(UTC)).total_seconds()
+                    target = monotonic() + max(0.0, seconds_until_target)
                 if seconds_until_target < -R65_BLOCK_SECONDS:
                     completed.append(
                         {
@@ -871,6 +1041,9 @@ def run_live_ab(
                     stop_requested=lambda: stop_event.is_set() or config.stop_path.exists(),
                 ):
                     stop_reason = "OWNER_STOP"
+                    break
+                if hard_cutoff and deadline_reached():
+                    stop_reason = "IMMUTABLE_DEADLINE"
                     break
                 supervisor.assert_healthy()
                 service = services[arm.policy]
@@ -907,7 +1080,13 @@ def run_live_ab(
                     now=utc_clock(),
                     state="RUNNING",
                 )
+                reason = result.get("non_retryable_failure") if hard_cutoff else None
+                if reason:
+                    completed[-1]["non_retryable_failure"] = reason
                 save_checkpoint("RUNNING", budget.used)
+                if reason:
+                    stop_reason = "IMMUTABLE_DEADLINE" if reason == "DeadlineReached" else str(reason)
+                    break
 
             supervisor.assert_healthy()
             for lifecycle_state in ("STOP_REQUESTED", "FINAL_CHECKPOINT", "STOPPED"):
@@ -920,6 +1099,8 @@ def run_live_ab(
                     state=lifecycle_state,
                 )
             database_integrity_before_release = store.integrity_check()
+            if hard_cutoff:
+                save_checkpoint("STOPPED", budget.used)
     finally:
         for code, handler in previous_handlers.items():
             try:
@@ -929,6 +1110,7 @@ def run_live_ab(
 
     finished_at = utc_clock().astimezone(UTC)
     final_verify = _final_verify(config.database_path, protocol.service_id)
+    transmission_summary = hard_budget.summary() if hard_budget is not None else {}
     result = {
         "schema": protocol.result_schema,
         "classification": (
@@ -949,7 +1131,8 @@ def run_live_ab(
         "monotonic_elapsed_seconds": round(monotonic() - started_monotonic, 6),
         "stop_reason": stop_reason,
         "completed_arms": completed,
-        "transmitted_gets": budget.used,
+        "transmitted_gets": transmission_summary.get("confirmed_http_writes", budget.used),
+        **transmission_summary,
         "maximum_transmitted_gets": R65_MAX_GET_ATTEMPTS,
         "database_integrity_before_release": database_integrity_before_release,
         "final_verification": final_verify,

@@ -35,9 +35,12 @@ from ragnatela.process_conflicts_v4 import (
 from ragnatela.windows_process_discovery import DiscoverySnapshot, _capable, discover_windows_v5
 
 R654_COMMAND = "r6-5-4-live-ab-run"
+R655_COMMAND = "r6-5-5-live-ab-run"
 WINDOWS_HOST_POLICY_V5 = "RECONCILED_WINDOWS_DISCOVERY_EXACT_PYTHON_AND_SQLITE_OWNERSHIP_V5"
-_V5_COLLECTORS = _COLLECTORS | {R654_COMMAND}
-_V5_SHELL = re.compile(_PS_CONSOLE.pattern.replace(R653_COMMAND, f"{R653_COMMAND}|{R654_COMMAND}"))
+_V5_COLLECTORS = _COLLECTORS | {R654_COMMAND, R655_COMMAND}
+_V5_SHELL = re.compile(
+    _PS_CONSOLE.pattern.replace(R653_COMMAND, f"{R653_COMMAND}|{R654_COMMAND}|{R655_COMMAND}")
+)
 _MODULE = re.compile(r"[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*")
 _AMBIGUOUS = ProcessClassification.AMBIGUOUS_PROCESS
 
@@ -151,6 +154,7 @@ def classify_conflicts_v5(
     runtime: RuntimeIdentity,
     now: datetime,
     read_venv_home: Callable[[str], str] = _venv_home,
+    expected_command: str = R654_COMMAND,
 ) -> tuple[ProcessAssessment, ...]:
     """Classify attested rows; a missing, changed or inaccessible identity blocks."""
     target = state_root.resolve()
@@ -169,7 +173,7 @@ def classify_conflicts_v5(
         if current:
             _visible_ancestry(current, rows)
         helpers = _self_chain(
-            rows, current_pid, runtime, run_id, target, expected_command=R654_COMMAND, parse=_parse
+            rows, current_pid, runtime, run_id, target, expected_command=expected_command, parse=_parse
         )
     except (OSError, ValueError) as exc:
         helpers = set()
@@ -247,6 +251,7 @@ def audit_conflicts_v5(
     state_root: Path,
     *,
     discovery: Callable[[], DiscoverySnapshot] = discover_windows_v5,
+    expected_command: str = R654_COMMAND,
 ) -> tuple[tuple[str, ...], dict[str, object]]:
     """Return safe blocker text and backend provenance, never raw command lines."""
     try:
@@ -258,6 +263,7 @@ def audit_conflicts_v5(
             current_pid=os.getpid(),
             runtime=RuntimeIdentity.current(),
             now=datetime.now(UTC),
+            expected_command=expected_command,
         )
     except Exception as exc:  # noqa: BLE001 - process/ownership uncertainty cannot authorize
         return (f"AMBIGUOUS_PROCESS:UNKNOWN:WindowsProcessDiscovery:{type(exc).__name__}",), {}
