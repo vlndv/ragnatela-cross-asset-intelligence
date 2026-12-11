@@ -17,11 +17,12 @@ import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import ExitStack
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from pathlib import Path
 from typing import Any, ClassVar, Protocol
+from uuid import uuid4
 
 from ragnatela.canonical import canonical_json_bytes
 from ragnatela.credential_config import (
@@ -38,14 +39,24 @@ from ragnatela.live_providers import (
 from ragnatela.observatory_config import ObservatoryConfig
 from ragnatela.observatory_service import CollectorService, resource_metrics
 from ragnatela.observatory_storage import ObservatoryStore
-from ragnatela.ownership import CollectorOwnership, OwnershipSupervisor
+from ragnatela.ownership import CollectorOwnership, OwnershipLostError, OwnershipSupervisor
 from ragnatela.process_conflicts import probe_conflicts
 from ragnatela.process_conflicts_v4 import WINDOWS_LAUNCH_POLICY_V4, probe_conflicts_v4
-from ragnatela.process_conflicts_v5 import R655_COMMAND, WINDOWS_HOST_POLICY_V5, audit_conflicts_v5
+from ragnatela.process_conflicts_v5 import (
+    R655_COMMAND,
+    R655_V7_COMMAND,
+    WINDOWS_HOST_POLICY_V5,
+    audit_conflicts_v5,
+)
 from ragnatela.r6_5_deadline import (
     DEADLINE_POLICY,
+    V7_DEADLINE_POLICY,
+    V7_JOURNAL_SCHEMA,
+    DeadlineJournalError,
+    DeadlineReached,
     HardDeadlineBudget,
     HardDeadlineTransport,
+    OwnerStop,
     TransmissionDeadline,
 )
 from ragnatela.r6_5_live_ab import (
@@ -95,6 +106,8 @@ R654_PROTOCOL_ID = "RAGNATELA_R6_5_4_LIVE_TRANSPORT_AB_V5"
 R654_AUTHORIZATION_SCHEMA = "RAGNATELA_R6_5_4_OWNER_AUTHORIZATION_V4"
 R655_PROTOCOL_ID = "RAGNATELA_R6_5_5_LIVE_TRANSPORT_AB_V6"
 R655_AUTHORIZATION_SCHEMA = "RAGNATELA_R6_5_5_OWNER_AUTHORIZATION_V5"
+R655_V7_PROTOCOL_ID = "RAGNATELA_R6_5_5_LIVE_TRANSPORT_AB_V7"
+R655_V7_AUTHORIZATION_SCHEMA = "RAGNATELA_R6_5_5_OWNER_AUTHORIZATION_V6"
 R651_CONFLICT_POLICY = "EXACT_COMMAND_STATE_ROOT_AND_SQLITE_OWNERSHIP_V3"
 _SHA_PATTERN = re.compile(r"^[0-9a-f]{40}$")
 
@@ -244,6 +257,31 @@ class R655Protocol(R651Protocol):
         return {**super().payload(), "deadline_transmission_policy": DEADLINE_POLICY}
 
 
+class R655V7Protocol(R655Protocol):
+    __slots__ = ()
+    identity = R655_V7_PROTOCOL_ID
+    authorization_schema = R655_V7_AUTHORIZATION_SCHEMA
+    stop_conditions = "RAGNATELA_R6_5_5_STOP_CONDITIONS_V7"
+    service_id = "RAGNATELA_R6_5_5_V7_LIVE_AB"
+    checkpoint_schema = "RAGNATELA_R6_5_5_CHECKPOINT_V6"
+    result_schema = "RAGNATELA_R6_5_5_RESULT_V6"
+    manifest_schema = "RAGNATELA_R6_5_5_EVIDENCE_MANIFEST_V6"
+    classification_prefix = "R6_5_5_V7"
+
+    def lifecycle_contract(self) -> dict[str, Any]:
+        return {
+            "deadline_transmission_policy": V7_DEADLINE_POLICY,
+            "transmission_journal_schema": V7_JOURNAL_SCHEMA,
+            "shutdown_policy": "QUIESCE_CLOSE_FENCED_FINAL_EVIDENCE_STOPPED_THEN_RELEASE",
+            "recovery_policy": "SAME_BOOT_SAME_RUN_ANCHORED_JOURNAL_NO_UNCERTAINTY_OR_REPLAY",
+            "response_policy": "CUT_OFF_MORE_SOCKET_READS_WITHOUT_REVERSING_A_CONFIRMED_WRITE",
+            "stop_conditions": self.stop_conditions,
+        }
+
+    def payload(self) -> dict[str, Any]:
+        return {**super().payload(), **self.lifecycle_contract()}
+
+
 def authorization_draft(
     *, protocol: R651Protocol, run_id: str, state_root: Path, evidence_root: Path
 ) -> dict[str, Any]:
@@ -275,7 +313,14 @@ def authorization_draft(
         "expenditure_ceiling_usd": "0",
         "trading_execution_authority": R65_TRADING_AUTHORITY,
     }
-    if isinstance(protocol, R655Protocol):
+    if isinstance(protocol, R655V7Protocol):
+        result.update(
+            protocol.lifecycle_contract(),
+            retry_delays_seconds=list(R65_RETRY_DELAYS_SECONDS),
+            circuit_failure_threshold=R65_CIRCUIT_FAILURE_THRESHOLD,
+            circuit_reset_seconds=R65_CIRCUIT_RESET_SECONDS,
+        )
+    elif isinstance(protocol, R655Protocol):
         result["deadline_transmission_policy"] = DEADLINE_POLICY
     return result
 
@@ -414,7 +459,8 @@ def _check_process_conflicts(
         if probe is not None:
             raise AuthorizationError("V5 requires the versioned process and ownership probe")
         if isinstance(protocol, R655Protocol):
-            conflicts, discovery = audit_conflicts_v5(run_id, state_root, expected_command=R655_COMMAND)
+            command = R655_V7_COMMAND if isinstance(protocol, R655V7Protocol) else R655_COMMAND
+            conflicts, discovery = audit_conflicts_v5(run_id, state_root, expected_command=command)
         else:
             conflicts, discovery = audit_conflicts_v5(run_id, state_root)
     else:
@@ -538,8 +584,15 @@ def resume_preflight(
     private_receipt = _read_json(evidence_root / "authorization-receipt.json")
     if sha256(canonical_json_bytes(private_receipt)).hexdigest() != receipt_digest:
         raise AuthorizationError("private authorization evidence mismatch")
-    if checkpoint.get("state") == "STOPPED":
-        raise AuthorizationError("completed R6.5.2 run cannot be resumed")
+    if checkpoint.get("state") == "STOPPED" or (
+        isinstance(protocol, R655V7Protocol) and checkpoint.get("state") == "FINALIZING_NO_RESUME"
+    ):
+        raise AuthorizationError("stopped or finalizing run cannot be resumed")
+    if isinstance(protocol, R655V7Protocol) and checkpoint.get("state") not in {
+        "PREFLIGHT_PASSED_BEFORE_CREDENTIAL",
+        "RUNNING",
+    }:
+        raise AuthorizationError("V7 recovery checkpoint state is not recognized")
     candidate_verifier(repository_root, protocol)
     clock = clock_probe()
     validate_clock_preflight(
@@ -763,6 +816,25 @@ def _final_verify(database_path: Path, service_id: str) -> dict[str, Any]:
         }
 
 
+def _v7_incident(
+    root: Path, run_id: str, event: str, error: BaseException, *, budget: HardDeadlineBudget | None
+) -> None:
+    """Preserve independent evidence without changing SQLite or the run checkpoint."""
+    try:
+        _write_json_atomic(
+            root / f"incident-{uuid4().hex}.json",
+            {
+                "schema": "RAGNATELA_R6_5_5_INCIDENT_V1",
+                "run_id": run_id,
+                "event": event,
+                "error_class": type(error).__name__,
+                "transmission": budget.summary() if budget is not None else None,
+            },
+        )
+    except OSError:
+        return  # Keep the original incident visible if the disk cannot accept more.
+
+
 def run_live_ab(
     *,
     receipt_path: Path,
@@ -790,10 +862,33 @@ def run_live_ab(
             raise ValueError("all R6.5.2 execution paths must be absolute")
     protocol = protocol_type(candidate_commit, candidate_tree)
     hard_cutoff = isinstance(protocol, R655Protocol)
+    v7 = isinstance(protocol, R655V7Protocol)
+    if v7 and any(receipt_path.resolve().is_relative_to(p.resolve()) for p in (state_root, evidence_root)):
+        raise AuthorizationError("V7 receipt must be outside the bound run roots")
     if hard_cutoff and provider_factory is not default_provider_factory:
-        raise AuthorizationError("V6 requires its versioned guarded HTTPS provider")
+        raise AuthorizationError("deadline protocol requires its versioned guarded HTTPS provider")
     receipt = _read_json(receipt_path)
     checkpoint_path = evidence_root / "checkpoint.json"
+    stop_event = threading.Event()
+    ownership_guard: Callable[[], None] | None = None
+    config = ObservatoryConfig(
+        state_root=state_root,
+        poll_seconds=R65_BLOCK_SECONDS,
+        heartbeat_seconds=15.0,
+        lease_stale_seconds=120.0,
+        reconnect_attempts=R65_MAX_ATTEMPTS_PER_COLLECTION - 1,
+        reconnect_base_seconds=R65_RETRY_DELAYS_SECONDS[0],
+        circuit_failure_threshold=R65_CIRCUIT_FAILURE_THRESHOLD,
+        circuit_reset_seconds=R65_CIRCUIT_RESET_SECONDS,
+    )
+
+    def stop_requested() -> bool:
+        return stop_event.is_set() or config.stop_path.exists()
+
+    def check_owner() -> None:
+        if ownership_guard is not None:
+            ownership_guard()
+
     if resume:
         preflight_evidence, checkpoint = resume_preflight(
             receipt=receipt,
@@ -827,8 +922,11 @@ def run_live_ab(
             candidate_verifier=candidate_verifier,
         )
         # Root creation is the first mutation and occurs only after complete preflight.
+        if v7:
+            evidence_root.mkdir(parents=True, exist_ok=False)
         state_root.mkdir(parents=True, exist_ok=True)
-        evidence_root.mkdir(parents=True, exist_ok=True)
+        if not v7:
+            evidence_root.mkdir(parents=True, exist_ok=True)
         _write_json_atomic(evidence_root / "preflight.json", asdict(preflight_evidence))
         _write_json_atomic(evidence_root / "authorization-receipt.json", receipt)
         started_at = utc_clock().astimezone(UTC)
@@ -845,18 +943,32 @@ def run_live_ab(
         started_monotonic, write_deadline = _v6_clock_window(
             started_at, deadline, monotonic, boot_marker, checkpoint if resume else None
         )
+        if v7:
+            write_deadline = replace(write_deadline, stop_requested=stop_requested, check_owner=check_owner)
         deadline_monotonic = write_deadline.cutoff
         journal_path = evidence_root / "get-budget.jsonl"
-        if resume:
-            resume_journal_sha256 = sha256(journal_path.read_bytes()).hexdigest()
-        hard_budget = HardDeadlineBudget(
-            journal_path,
-            write_deadline,
-            binding=f"{preflight_evidence.receipt_sha256}:{deadline_monotonic}",
-            restore=resume,
-        )
-        if resume and hard_budget.used < int(checkpoint.get("conservatively_charged_gets", 0)):
-            raise AuthorizationError("V6 durable GET journal lost checkpointed charges")
+        try:
+            if resume:
+                resume_journal_sha256 = sha256(journal_path.read_bytes()).hexdigest()
+            hard_budget = HardDeadlineBudget(
+                journal_path,
+                write_deadline,
+                binding=f"{preflight_evidence.receipt_sha256}:{deadline_monotonic}",
+                restore=resume,
+                v7=v7,
+            )
+            if resume and hard_budget.used < int(checkpoint.get("conservatively_charged_gets", 0)):
+                raise DeadlineJournalError("durable GET journal lost checkpointed charges")
+            if v7 and resume:
+                hard_budget.verify_prefix(checkpoint.get("journal_anchor"))
+                if hard_budget.summary()["uncertain_or_unresolved_writes"]:
+                    error = AuthorizationError("uncertain transmission forbids same-run continuation")
+                    _v7_incident(evidence_root, run_id, "RECOVERY_UNCERTAIN", error, budget=hard_budget)
+                    raise error
+        except (OSError, DeadlineJournalError) as exc:
+            if v7 and resume:
+                _v7_incident(evidence_root, run_id, "RECOVERY_EVIDENCE_REJECTED", exc, budget=hard_budget)
+            raise
         write_deadline.require_open()
     else:
         started_monotonic = monotonic()
@@ -864,12 +976,22 @@ def run_live_ab(
         deadline_monotonic = started_monotonic + remaining_seconds
 
     def deadline_reached() -> bool:
-        return monotonic() >= deadline_monotonic or (not hard_cutoff and utc_clock() >= deadline)
+        reading = monotonic()
+        return (
+            (v7 and not math.isfinite(reading))
+            or reading >= deadline_monotonic
+            or (not hard_cutoff and utc_clock() >= deadline)
+        )
 
     def bounded_retry_sleep(seconds: float) -> None:
         if hard_cutoff:
             seconds = min(seconds, max(0.0, deadline_monotonic - monotonic()))
-        sleeper(seconds)
+        if v7:
+            _wait_until(
+                monotonic() + seconds, monotonic=monotonic, sleeper=sleeper, stop_requested=stop_requested
+            )
+        else:
+            sleeper(seconds)
 
     def save_checkpoint(state: str, transmitted_gets: int) -> None:
         extra = {}
@@ -882,6 +1004,8 @@ def run_live_ab(
                 "monotonic_deadline": deadline_monotonic,
                 "windows_boot_marker": boot_marker,
             }
+            if v7:
+                extra["journal_anchor"] = hard_budget.anchor()
         _write_json_atomic(
             checkpoint_path,
             {
@@ -897,27 +1021,19 @@ def run_live_ab(
             },
         )
 
-    if not (hard_cutoff and resume):
+    if not v7 and not (hard_cutoff and resume):
         save_checkpoint(
             "PREFLIGHT_PASSED_BEFORE_CREDENTIAL", int(checkpoint.get("transmitted_gets", 0)) if resume else 0
         )
 
-    # This is deliberately the first credential access point.
-    material = credential_loader()
-    validate_credential_material(material)
-    if material is None:
-        raise AuthorizationError("OANDA practice credential is absent")
+    def load_material() -> SecretMaterial:
+        material = credential_loader()
+        validate_credential_material(material)
+        if material is None:
+            raise AuthorizationError("OANDA practice credential is absent")
+        return material
 
-    config = ObservatoryConfig(
-        state_root=state_root,
-        poll_seconds=R65_BLOCK_SECONDS,
-        heartbeat_seconds=15.0,
-        lease_stale_seconds=120.0,
-        reconnect_attempts=R65_MAX_ATTEMPTS_PER_COLLECTION - 1,
-        reconnect_base_seconds=R65_RETRY_DELAYS_SECONDS[0],
-        circuit_failure_threshold=R65_CIRCUIT_FAILURE_THRESHOLD,
-        circuit_reset_seconds=R65_CIRCUIT_RESET_SECONDS,
-    )
+    legacy_material = None if v7 else load_material()
     config.ensure_directories()
     budget = (
         hard_budget
@@ -929,24 +1045,34 @@ def run_live_ab(
             restore=resume,
         )
     )
-    providers = {
-        policy: (
-            _v6_provider(material, policy, hard_budget, utc_clock)
-            if hard_budget is not None
-            else provider_factory(material, policy, budget, utc_clock)
-        )
-        for policy in (R65_CONTROL, R65_EXPERIMENTAL)
-    }
-    services = {
-        policy: CollectorService(
-            config,
-            (provider,),
-            clock=utc_clock,
-            sleeper=bounded_retry_sleep if hard_cutoff else sleeper,
-        )
-        for policy, provider in providers.items()
-    }
-    stop_event = threading.Event()
+    services: dict[HttpsConnectionPolicy, CollectorService] = {}
+    providers: dict[HttpsConnectionPolicy, OandaPracticeCandlesProvider] = {}
+
+    def prepare_services(material: SecretMaterial) -> None:
+        for policy in (R65_CONTROL, R65_EXPERIMENTAL):
+            provider = (
+                _v6_provider(material, policy, hard_budget, utc_clock)
+                if hard_budget is not None
+                else provider_factory(material, policy, budget, utc_clock)
+            )
+            providers[policy] = provider
+            services[policy] = CollectorService(
+                config, (provider,), clock=utc_clock, sleeper=bounded_retry_sleep if hard_cutoff else sleeper
+            )
+
+    if legacy_material is not None:
+        prepare_services(legacy_material)
+
+    def quiesce_services() -> None:
+        if hard_budget is not None:
+            hard_budget.seal()
+        closing = tuple(services.values())
+        services.clear()
+        # Attempt both closes even if one fails. The resource-stack fallback is idempotent.
+        with ExitStack() as closes:
+            for service in closing:
+                closes.callback(service.close)
+
     previous_handlers: dict[int, Any] = {}
 
     def request_stop(_signum: int, _frame: object) -> None:
@@ -965,12 +1091,15 @@ def run_live_ab(
         stale_seconds=config.lease_stale_seconds,
         clock=utc_clock,
     )
+    generation = None
     try:
         with ExitStack() as resources:
-            resources.callback(lambda: [service.close() for service in services.values()])
+            if not v7:
+                resources.callback(lambda: [service.close() for service in services.values()])
             resources.enter_context(ownership)
             if ownership.fence is None:
                 raise RuntimeError("ownership acquisition returned no fence")
+            generation = ownership.fence.generation
             if (
                 hard_budget is not None
                 and resume
@@ -986,6 +1115,20 @@ def run_live_ab(
             supervisor = resources.enter_context(
                 OwnershipSupervisor(ownership, interval_seconds=config.heartbeat_seconds)
             )
+            if v7:
+                ownership_guard = supervisor.assert_healthy
+                resources.callback(quiesce_services)
+                if resume:
+                    _v7_incident(
+                        evidence_root,
+                        run_id,
+                        "PREVIOUS_ATTEMPT_ABRUPT_OR_INCOMPLETE",
+                        RuntimeError(),
+                        budget=hard_budget,
+                    )
+                save_checkpoint("PREFLIGHT_PASSED_BEFORE_CREDENTIAL", budget.used)
+                hard_budget.deadline.require_open()
+                prepare_services(load_material())
             for service in services.values():
                 service._ownership_supervisor = supervisor
             _heartbeat(
@@ -1004,7 +1147,7 @@ def run_live_ab(
                 if deadline_reached():
                     stop_reason = "IMMUTABLE_DEADLINE"
                     break
-                if config.stop_path.exists() or stop_event.is_set():
+                if stop_requested():
                     stop_reason = "OWNER_STOP"
                     break
                 if arm.position == 1:
@@ -1038,12 +1181,15 @@ def run_live_ab(
                     target,
                     monotonic=monotonic,
                     sleeper=sleeper,
-                    stop_requested=lambda: stop_event.is_set() or config.stop_path.exists(),
+                    stop_requested=stop_requested,
                 ):
                     stop_reason = "OWNER_STOP"
                     break
                 if hard_cutoff and deadline_reached():
                     stop_reason = "IMMUTABLE_DEADLINE"
+                    break
+                if v7 and stop_requested():
+                    stop_reason = "OWNER_STOP"
                     break
                 supervisor.assert_healthy()
                 service = services[arm.policy]
@@ -1059,7 +1205,21 @@ def run_live_ab(
                     }
                 )
                 save_checkpoint("RUNNING", budget.used)
-                result = service.collect_provider(store, provider, as_of=arm_started)
+                try:
+                    if v7:
+                        result = service.collect_provider(
+                            store,
+                            provider,
+                            as_of=arm_started,
+                            authorize_admission=hard_budget.deadline.require_open,
+                        )
+                    else:
+                        result = service.collect_provider(store, provider, as_of=arm_started)
+                except (DeadlineReached, OwnerStop) as exc:
+                    # The write-ahead arm intent is not a collection admission.
+                    stop_reason = "OWNER_STOP" if isinstance(exc, OwnerStop) else "IMMUTABLE_DEADLINE"
+                    completed[-1].update(status="NOT_ADMITTED", non_retryable_failure=type(exc).__name__)
+                    break
                 run = _latest_run(store)
                 completed[-1].update(
                     {
@@ -1085,10 +1245,31 @@ def run_live_ab(
                     completed[-1]["non_retryable_failure"] = reason
                 save_checkpoint("RUNNING", budget.used)
                 if reason:
-                    stop_reason = "IMMUTABLE_DEADLINE" if reason == "DeadlineReached" else str(reason)
+                    stop_reason = {"DeadlineReached": "IMMUTABLE_DEADLINE", "OwnerStop": "OWNER_STOP"}.get(
+                        str(reason), str(reason)
+                    )
                     break
 
             supervisor.assert_healthy()
+            if v7:
+                quiesce_services()
+                with store.transaction():
+                    # Fail closed if a crash lands between final evidence and SQLite STOPPED.
+                    save_checkpoint("FINALIZING_NO_RESUME", budget.used)
+                    database_integrity_before_release = store.integrity_check()
+                    _write_json_atomic(
+                        evidence_root / "operational-final.json",
+                        {
+                            "schema": "RAGNATELA_R6_5_5_FENCED_FINAL_V1",
+                            "run_id": run_id,
+                            "ownership_generation": generation,
+                            "sqlite_integrity": database_integrity_before_release,
+                            "stop_reason": stop_reason,
+                            "completed_arms": completed,
+                            "monotonic_deadline": deadline_monotonic,
+                            "transmission": hard_budget.summary(),
+                        },
+                    )
             for lifecycle_state in ("STOP_REQUESTED", "FINAL_CHECKPOINT", "STOPPED"):
                 _heartbeat(
                     store,
@@ -1098,9 +1279,20 @@ def run_live_ab(
                     now=utc_clock(),
                     state=lifecycle_state,
                 )
-            database_integrity_before_release = store.integrity_check()
-            if hard_cutoff:
+            if not v7:
+                database_integrity_before_release = store.integrity_check()
+            if v7:
+                with store.transaction():
+                    save_checkpoint("STOPPED", budget.used)
+            elif hard_cutoff:
                 save_checkpoint("STOPPED", budget.used)
+        if v7 and ownership.fence is not None:
+            raise OwnershipLostError("V7 generation was not released by its original owner")
+    except BaseException as exc:
+        if v7:
+            kind = "OWNERSHIP_LOST" if isinstance(exc, OwnershipLostError) else "ABRUPT_OR_FAILED_SHUTDOWN"
+            _v7_incident(evidence_root, run_id, kind, exc, budget=hard_budget)
+        raise
     finally:
         for code, handler in previous_handlers.items():
             try:
@@ -1138,15 +1330,19 @@ def run_live_ab(
         "final_verification": final_verify,
         "live_reliability_conclusion": "NOT_ESTABLISHED_BY_MECHANICAL_QUALIFICATION_ALONE",
     }
+    if v7:
+        result["shutdown"] = "FENCED_STOPPED_AND_OWN_GENERATION_RELEASED"
+        result["released_generation"] = generation
     _write_json_atomic(evidence_root / "final-result.json", result)
-    save_checkpoint("STOPPED", budget.used)
+    if not v7:
+        save_checkpoint("STOPPED", budget.used)
     manifest_files = (
         evidence_root / "authorization-receipt.json",
         evidence_root / "preflight.json",
         evidence_root / "get-budget.jsonl",
         evidence_root / "checkpoint.json",
         evidence_root / "final-result.json",
-        config.database_path,
+        evidence_root / "operational-final.json" if v7 else config.database_path,
     )
     _write_json_atomic(
         evidence_root / "evidence-manifest.json",

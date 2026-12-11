@@ -297,7 +297,12 @@ class CollectorService:
         ).hexdigest()
 
     def collect_provider(
-        self, store: ObservatoryStore, provider: ObservatoryProvider, *, as_of: datetime
+        self,
+        store: ObservatoryStore,
+        provider: ObservatoryProvider,
+        *,
+        as_of: datetime,
+        authorize_admission: Callable[[], None] | None = None,
     ) -> dict[str, int | str]:
         breaker = self.breakers[provider.provider_id]
         if not breaker.allow(as_of):
@@ -308,15 +313,19 @@ class CollectorService:
         if previous and (as_of - previous).total_seconds() < provider.minimum_interval_seconds:
             return {"status": "RATE_LIMITED", "inserted": 0, "duplicates": 0, "failures": 0}
         run_id = uuid4().hex
+        if authorize_admission is not None:
+            authorize_admission()
         store.begin_run(run_id, provider.provider_id, as_of)
         cursor = store.get_cursor(provider.provider_id)
         failure: Exception | None = None
         for attempt in range(self.config.reconnect_attempts + 1):
+            self._assert_ownership()
             try:
                 begin_attempt = getattr(provider, "begin_collection_attempt", None)
                 if callable(begin_attempt):
                     begin_attempt(run_id=run_id, attempt_number=attempt)
                 batch = provider.collect(cursor=cursor, as_of=as_of, run_id=run_id)
+                self._assert_ownership()
                 validation_time = max(as_of, self.clock())
                 records = validate_batch(batch, as_of=validation_time)
                 self._persist_request_ledger(store, provider, retry_count=attempt)
@@ -353,7 +362,10 @@ class CollectorService:
                 breaker.success()
                 self.last_collection[provider.provider_id] = as_of
                 return {"status": "SUCCESS", "inserted": inserted, "duplicates": duplicates, "failures": 0}
+            except OwnershipLostError:
+                raise
             except Exception as exc:  # noqa: BLE001 - provider boundary deliberately contains failures
+                self._assert_ownership()
                 self._persist_request_ledger(store, provider, retry_count=attempt, failed=True)
                 failure = exc
                 if isinstance(exc, NonRetryableCollectionError):

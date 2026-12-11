@@ -36,10 +36,13 @@ from ragnatela.windows_process_discovery import DiscoverySnapshot, _capable, dis
 
 R654_COMMAND = "r6-5-4-live-ab-run"
 R655_COMMAND = "r6-5-5-live-ab-run"
+R655_V7_COMMAND = "r6-5-5-v7-live-ab-run"
 WINDOWS_HOST_POLICY_V5 = "RECONCILED_WINDOWS_DISCOVERY_EXACT_PYTHON_AND_SQLITE_OWNERSHIP_V5"
-_V5_COLLECTORS = _COLLECTORS | {R654_COMMAND, R655_COMMAND}
+_V5_COLLECTORS = _COLLECTORS | {R654_COMMAND, R655_COMMAND, R655_V7_COMMAND}
 _V5_SHELL = re.compile(
-    _PS_CONSOLE.pattern.replace(R653_COMMAND, f"{R653_COMMAND}|{R654_COMMAND}|{R655_COMMAND}")
+    _PS_CONSOLE.pattern.replace(
+        R653_COMMAND, f"{R653_COMMAND}|{R654_COMMAND}|{R655_COMMAND}|{R655_V7_COMMAND}"
+    )
 )
 _MODULE = re.compile(r"[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*")
 _AMBIGUOUS = ProcessClassification.AMBIGUOUS_PROCESS
