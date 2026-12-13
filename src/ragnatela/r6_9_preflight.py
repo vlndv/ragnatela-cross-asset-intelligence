@@ -107,12 +107,12 @@ def _outcome(decision: str, reason: str, phase: str, attempt: str) -> dict[str, 
 def run_offline_diagnostic(binding: LaunchBinding, repository: Path) -> dict[str, str | bool]:
     """Actual console/module route. It has no credential, consent or transport callback."""
     attempt = uuid4().hex
+    audit_failure = None
     try:
         audit = AuditStore(binding)
-    except AuditPersistenceError:
-        return _outcome(
-            "AUDIT_PERSISTENCE_FAILURE", "AUDIT_DIRECTORY_UNAVAILABLE", "BEFORE_AUTHORIZATION", attempt
-        )
+    except AuditPersistenceError as exc:
+        audit = None
+        audit_failure = str(exc)
     evidence: list[Mapping[str, Any]] = []
     try:
         tree = verify_runtime_tree(repository, binding)
@@ -145,13 +145,32 @@ def run_offline_diagnostic(binding: LaunchBinding, repository: Path) -> dict[str
     decision = "PREFLIGHT_INCONCLUSIVE" if reason == "OFFLINE_DIAGNOSTIC_ONLY" else "PREFLIGHT_DENIED"
     # Observations are not admission phases. This route never validates owner consent.
     phase = "BEFORE_AUTHORIZATION"
+    summary = {
+        "runtime_observation": launch,
+        "launcher_observation": host.reason,
+        "clock_observation": time_code,
+        "backend_attempts": ",".join(
+            f"{item['backend']}:{item['code']}"
+            for item in host.provenance
+            if "backend" in item and "code" in item
+        ),
+    }
+    if audit is None:
+        # Diagnostic observations can still be taken read-only. They do not
+        # substitute for a durable record or reach prospective admission.
+        return (
+            _outcome(
+                "AUDIT_PERSISTENCE_FAILURE", audit_failure or "AUDIT_DIRECTORY_UNAVAILABLE", phase, attempt
+            )
+            | summary
+        )
     try:
         record = audit.record(
             attempt=attempt, decision=decision, phase=phase, reason=reason, provenance=tuple(evidence)
         )
     except (AuditPersistenceError, OSError):
-        return _outcome("AUDIT_PERSISTENCE_FAILURE", "AUDIT_PUBLICATION_FAILED", phase, attempt)
-    return _outcome(decision, reason, phase, attempt) | {"audit_record": record.name}
+        return _outcome("AUDIT_PERSISTENCE_FAILURE", "AUDIT_PUBLICATION_FAILED", phase, attempt) | summary
+    return _outcome(decision, reason, phase, attempt) | summary | {"audit_record": record.name}
 
 
 def check_first_credential_admission(

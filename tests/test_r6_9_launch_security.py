@@ -380,6 +380,36 @@ def test_publication_failure_cannot_enter_boundary(tmp_path, synthetic_acl, monk
     assert len(list(binding.audit_root.glob("consumed-*"))) == 1
 
 
+def test_diagnostic_audit_denial_never_uses_observations_as_admission(tmp_path, monkeypatch):
+    from ragnatela import r6_9_preflight as preflight
+
+    binding = binding_at(tmp_path)
+
+    def denied(_binding):
+        raise AuditPersistenceError("AUDIT_DIRECTORY_ACL_UNVERIFIED")
+
+    monkeypatch.setattr(preflight, "AuditStore", denied)
+    monkeypatch.setattr(preflight, "verify_runtime_tree", lambda *_: "a" * 64)
+    monkeypatch.setattr(
+        preflight,
+        "attest_launch",
+        lambda _: Attestation(True, "LAUNCHER_ATTESTED", ({"backend": "CIM", "code": "OK"},)),
+    )
+    monkeypatch.setattr(preflight, "windows_clock_probe", valid_clock)
+    monkeypatch.setattr(preflight, "_now", lambda: NOW)
+    outcome = preflight.run_offline_diagnostic(binding, tmp_path)
+    assert outcome["decision"] == "AUDIT_PERSISTENCE_FAILURE"
+    assert outcome["reason_code"] == "AUDIT_DIRECTORY_ACL_UNVERIFIED"
+    assert (
+        outcome["launcher_observation"] == "LAUNCHER_ATTESTED"
+        and outcome["clock_observation"] == "CLOCK_VERIFIED"
+    )
+    assert outcome["backend_attempts"] == "CIM:OK"
+    assert not outcome["credential_accessed"] and not outcome["network_transmitted"]
+    assert not any(binding.audit_root.iterdir())
+    assert not binding.state_root.exists() and not binding.evidence_root.exists()
+
+
 def test_clock_error_after_reservation_is_denied_before_consumption(tmp_path, synthetic_acl):
     binding = binding_at(tmp_path)
     events, args = admission_fixture(binding)
