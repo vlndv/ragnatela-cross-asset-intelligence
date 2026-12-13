@@ -158,6 +158,7 @@ def classify_conflicts_v5(
     now: datetime,
     read_venv_home: Callable[[str], str] = _venv_home,
     expected_command: str = R654_COMMAND,
+    parse: Callable = _parse,
 ) -> tuple[ProcessAssessment, ...]:
     """Classify attested rows; a missing, changed or inaccessible identity blocks."""
     target = state_root.resolve()
@@ -176,7 +177,7 @@ def classify_conflicts_v5(
         if current:
             _visible_ancestry(current, rows)
         helpers = _self_chain(
-            rows, current_pid, runtime, run_id, target, expected_command=expected_command, parse=_parse
+            rows, current_pid, runtime, run_id, target, expected_command=expected_command, parse=parse
         )
     except (OSError, ValueError) as exc:
         helpers = set()
@@ -200,7 +201,7 @@ def classify_conflicts_v5(
             continue
         try:
             argv, redirected = _external_argv(row, rows, snapshot.sessions, read_venv_home)
-            call = _parse(argv, row.command_line or "")
+            call = parse(argv, row.command_line or "")
             if call is None:
                 if _name(row.executable_path or "") not in _PYTHON:
                     continue

@@ -165,6 +165,19 @@ def parser() -> argparse.ArgumentParser:
         ):
             collector.add_argument(flag, required=True)
         collector.add_argument("--resume", action="store_true")
+    audit = commands.add_parser(
+        "r6-9-preflight", help="record an offline Windows launcher and clock diagnostic", allow_abbrev=False
+    )
+    for flag in (
+        "--run-id",
+        "--state-root",
+        "--evidence-root",
+        "--audit-root",
+        "--repository-root",
+        "--candidate-commit",
+        "--candidate-tree",
+    ):
+        audit.add_argument(flag, required=True)
     commands.add_parser("observatory-status")
     commands.add_parser("observatory-stop")
     commands.add_parser("provider-health")
@@ -233,6 +246,33 @@ def _write(payload: object) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
+    if args.command == "r6-9-preflight":
+        from ragnatela.r6_9_consent import LaunchBinding
+        from ragnatela.r6_9_preflight import run_offline_diagnostic
+
+        try:
+            binding = LaunchBinding(
+                args.candidate_commit,
+                args.candidate_tree,
+                args.run_id,
+                Path(args.state_root),
+                Path(args.evidence_root),
+                Path(args.audit_root),
+            )
+        except (ValueError, OSError):
+            _write(
+                {
+                    "decision": "AUDIT_PERSISTENCE_FAILURE",
+                    "reason_code": "AUDIT_SCOPE_UNVERIFIED",
+                    "last_phase": "BEFORE_AUTHORIZATION",
+                    "credential_accessed": False,
+                    "network_transmitted": False,
+                }
+            )
+            return 2
+        result = run_offline_diagnostic(binding, Path(args.repository_root))
+        _write(result)
+        return 2 if result["decision"] == "AUDIT_PERSISTENCE_FAILURE" else 1
     if args.command in {"health", "sources", "assets"}:
         _, payload = route_payload(f"/v1/{args.command}")
         return _write(payload)
