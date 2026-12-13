@@ -1,0 +1,79 @@
+{
+  "schema": "RAGNATELA_R6_9_CANDIDATE_DISPOSITION_V1",
+  "classification": "R6_9_LAUNCH_SECURITY_ENGINEERING_PARTIAL",
+  "research_branch": "research/r6-9-launch-attestation",
+  "publication": "LOCAL_DEVELOPMENT_AND_REPORTS_ONLY",
+  "development_commit": "a47cf642a3c5596407605ff78b7dcb99097bac34",
+  "development_tree": "ecb1bec37f83503065355d47e6f2f47d5389554c",
+  "qualified_executable_commit": null,
+  "qualified_executable_tree": null,
+  "proposed_protocol": "RAGNATELA_R6_9_LAUNCH_ATTESTATION_PROTOCOL_V1",
+  "qualified_protocol_fingerprint": null,
+  "pending_owner_authorization": null,
+  "proposed_consent": {
+    "max_age_seconds_exclusive": 900,
+    "future_skew_seconds": 2,
+    "attempts": 3
+  },
+  "r6_8_published_commit": "7d1b49ee91348570234583372a4e2b46b03d1331",
+  "r6_7_executable": "59a287a64215ef1fc5339c0e49aa4368c2b52c1d",
+  "r6_7_tree": "5d8564aa458fa99806a9116c7ee689d3b0cb1cb0",
+  "ordinary_runtime_and_quiet_launcher": "ATTESTED_IN_OFFLINE_DIAGNOSTIC",
+  "ordinary_live_host_readiness": "BLOCKED_BY_AUDIT_DIRECTORY_ACL",
+  "restricted_discovery": "CIM_AND_WMI_ACCESS_DENIED",
+  "blockers": [
+    "PRIVATE_AUDIT_STORAGE_UNQUALIFIED",
+    "OWNER_PUBLIC_TRUST_NOT_PROVISIONED",
+    "NO_QUALIFIED_LIVE_ADAPTER_OR_SAME_RUN_RECOVERY"
+  ],
+  "results": [
+    {
+      "receipt": "full-311.xml",
+      "passed": 680,
+      "tests": 681,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1
+    },
+    {
+      "receipt": "numeric-311.xml",
+      "passed": 74,
+      "tests": 74,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "receipt": "ordinary-311.xml",
+      "passed": 137,
+      "tests": 137,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "receipt": "full-314.xml",
+      "passed": 680,
+      "tests": 681,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1
+    },
+    {
+      "receipt": "numeric-314.xml",
+      "passed": 74,
+      "tests": 74,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "receipt": "ordinary-314.xml",
+      "passed": 137,
+      "tests": 137,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  ]
+}

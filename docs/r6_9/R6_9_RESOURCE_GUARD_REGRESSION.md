@@ -1,0 +1,5 @@
+# Storage and resource regression
+
+R6.7 SQLite and resource implementations were preserved. Atomic singleton acquisition, fenced initialization, a read-only public query handle, transactional offline exclusion, physical database identity, strict authoritative record decoding and clone-only restore remain in their original modules. The evidence lock and exclusive WSGI listener continue to arbitrate independent resources.
+
+The R6.9 synthetic resource fixture holds the same evidence lock, opens the SQLite-owned store, verifies the transactional fence and confirms that an independent reservation cannot enter the same scope. It then releases ownership and verifies database integrity. The independent Windows suite additionally exercises same-root/different-run aliases, separate database holders contending on evidence and listeners, abrupt holder exit, stale-owner and successor protection, offline writer exclusion, interrupted restore and real-time lease renewal. No protected state database was opened for write.
