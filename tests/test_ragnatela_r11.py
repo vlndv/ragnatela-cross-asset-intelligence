@@ -543,6 +543,16 @@ def test_runtime_dependency_and_consumer_source_boundaries():
                    if isinstance(node, ast.ImportFrom) and node.module}
         imports |= {name.name.split(".")[0] for node in ast.walk(tree)
                     if isinstance(node, ast.Import) for name in node.names}
+        if path.name == "scoped_resources.py":
+            # The existing read-only WSGI listener may import only the OS bind flags.
+            # Keep all socket construction, client operations and provider imports banned here.
+            socket_imports = [node for node in ast.walk(tree)
+                              if isinstance(node, ast.ImportFrom) and node.module == "socket"]
+            assert len(socket_imports) == 1
+            assert {name.name for name in socket_imports[0].names} == {"SO_EXCLUSIVEADDRUSE", "SOL_SOCKET"}
+            assert not any(isinstance(node, ast.Import) and any(name.name == "socket" for name in node.names)
+                           for node in ast.walk(tree))
+            imports.remove("socket")
         assert not imports & banned, path.name
 
 

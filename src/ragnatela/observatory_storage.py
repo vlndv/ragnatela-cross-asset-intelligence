@@ -8,15 +8,16 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import sqlite3
 import threading
 from collections.abc import Callable, Iterator, Sequence
-from contextlib import contextmanager
+from contextlib import closing, contextmanager, nullcontext
 from datetime import UTC, datetime
 from decimal import Decimal
+from hashlib import sha256
 from pathlib import Path
 from typing import Any, Self
+from uuid import uuid4
 
 from ragnatela.canonical import canonical_json_bytes
 from ragnatela.observatory_contracts import (
@@ -30,14 +31,19 @@ from ragnatela.observatory_contracts import (
 from ragnatela.ownership import (
     OwnershipFence,
     ensure_ownership_schema,
+    read_authority,
+    retire_snapshot_authority,
     verify_fence,
 )
+from ragnatela.sqlite_authority import connect_database, execute_schema, publish_new, staged_database
 
 SCHEMA_VERSION = 4
 
 COLLECTOR_FENCED_WRITER = "COLLECTOR_FENCED_WRITER"
 CONTROLLED_OFFLINE_RESEARCH_WRITER = "CONTROLLED_OFFLINE_RESEARCH_WRITER"
+MAINTENANCE_WRITER = "INITIALIZATION_OR_MIGRATION"
 READ_ONLY_READER = "READ_ONLY_READER"
+_BACKUP_SCHEMA = "RAGNATELA_SQLITE_BACKUP_V1"
 
 
 SCHEMA = """
@@ -280,8 +286,8 @@ class ObservatoryStore:
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         self.path = Path(path).expanduser().resolve()
-        self.read_only = read_only
-        self.writer_mode = READ_ONLY_READER if read_only else writer_mode
+        self.read_only = read_only or writer_mode == READ_ONLY_READER
+        self.writer_mode = READ_ONLY_READER if self.read_only else writer_mode
         self.fence = fence
         self.clock = clock or (lambda: datetime.now(UTC))
         if self.writer_mode == COLLECTOR_FENCED_WRITER and fence is None:
@@ -289,24 +295,25 @@ class ObservatoryStore:
         if self.writer_mode not in {
             COLLECTOR_FENCED_WRITER,
             CONTROLLED_OFFLINE_RESEARCH_WRITER,
+            MAINTENANCE_WRITER,
             READ_ONLY_READER,
         }:
             raise ValueError(f"unknown writer mode: {self.writer_mode}")
-        if read_only:
-            uri = f"file:{self.path.as_posix()}?mode=ro"
-            self.connection = sqlite3.connect(uri, uri=True, timeout=5.0)
-        else:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            self.connection = sqlite3.connect(self.path, timeout=30.0)
-        self.connection.row_factory = sqlite3.Row
+        self._connection = connect_database(
+            self.path,
+            timeout=5.0 if self.read_only else 30.0,
+            read_only=self.read_only,
+            create=self.writer_mode == CONTROLLED_OFFLINE_RESEARCH_WRITER,
+        )
+        self._query_connection: sqlite3.Connection | None = self._connection if self.read_only else None
         self._writer_thread = threading.get_ident()
-        self.connection.execute("PRAGMA foreign_keys = ON")
-        if not read_only:
-            self.connection.execute("PRAGMA journal_mode = WAL")
-            self.connection.execute("PRAGMA synchronous = FULL")
-            if self.writer_mode == CONTROLLED_OFFLINE_RESEARCH_WRITER:
-                self._reject_active_collector()
-            self.initialize()
+        try:
+            self._connection.execute("PRAGMA query_only = ON")
+            if not self.read_only:
+                self.initialize()
+        except BaseException:
+            self._connection.close()
+            raise
 
     @classmethod
     def open_read_only(cls, path: Path) -> ObservatoryStore:
@@ -318,22 +325,31 @@ class ObservatoryStore:
     ) -> ObservatoryStore:
         return cls(path, writer_mode=COLLECTOR_FENCED_WRITER, fence=fence, clock=clock)
 
+    @classmethod
+    def open_maintenance(cls, path: Path) -> ObservatoryStore:
+        """Explicitly initialize or migrate an existing, unowned database."""
+        return cls(path, writer_mode=MAINTENANCE_WRITER)
+
     def _reject_active_collector(self) -> None:
-        table = self.connection.execute(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='collector_ownership'"
-        ).fetchone()
-        if table is None:
-            return
-        active = self.connection.execute(
-            "SELECT generation FROM collector_ownership WHERE singleton_id=1 AND state='ACTIVE'"
-        ).fetchone()
-        if active is not None:
+        owner = read_authority(self._connection, now=self.clock().astimezone(UTC))
+        if owner is not None and owner["state"] == "ACTIVE":
             raise PermissionError(
-                f"offline writer rejected: collector generation {active[0]} owns this database"
+                f"offline writer rejected: collector generation {owner['generation']} owns this database"
             )
 
+    @property
+    def connection(self) -> sqlite3.Connection:
+        """Expose queries through a database handle opened read-only."""
+        if self._query_connection is None:
+            self._query_connection = connect_database(self.path, read_only=True, timeout=5.0)
+        return self._query_connection
+
     def close(self) -> None:
-        self.connection.close()
+        try:
+            if self._query_connection is not None and self._query_connection is not self._connection:
+                self._query_connection.close()
+        finally:
+            self._connection.close()
 
     def __enter__(self) -> Self:
         return self
@@ -350,55 +366,62 @@ class ObservatoryStore:
     @contextmanager
     def transaction(self) -> Iterator[sqlite3.Connection]:
         self._write_guard()
+        if self._connection.in_transaction:
+            raise RuntimeError("nested store write transaction")
+        self._connection.execute("PRAGMA query_only = OFF")
         try:
-            self.connection.execute("BEGIN IMMEDIATE")
+            self._connection.execute("BEGIN IMMEDIATE")
             if self.writer_mode == COLLECTOR_FENCED_WRITER:
                 if self.fence is None:
                     raise RuntimeError("collector fenced writer has no ownership fence")
-                verify_fence(self.connection, self.fence, now=self.clock())
-            yield self.connection
-            self.connection.commit()
-        except Exception:
-            self.connection.rollback()
+                verify_fence(self._connection, self.fence, now=self.clock())
+            else:
+                self._reject_active_collector()
+            yield self._connection
+            self._connection.commit()
+        except BaseException:
+            self._connection.rollback()
             raise
+        finally:
+            self._connection.execute("PRAGMA query_only = ON")
 
     def initialize(self) -> None:
-        self._write_guard()
-        self.connection.executescript(SCHEMA)
-        ensure_ownership_schema(self.connection)
-        self.connection.execute(
-            "INSERT OR IGNORE INTO schema_meta(key, value) VALUES('schema_version', ?)",
-            (str(SCHEMA_VERSION),),
-        )
-        current = int(
-            self.connection.execute("SELECT value FROM schema_meta WHERE key='schema_version'").fetchone()[
-                "value"
-            ]
-        )
-        if current > SCHEMA_VERSION:
-            raise ValueError("database schema is newer than this RAGNATELA build")
-        if current < 0:
-            raise ValueError("invalid database schema version")
-        # Earlier schemas are compatible, append-only pre-release schemas.
-        # ``SCHEMA`` has already created the newer append-only tables before this marker
-        # advances, so a failed open never destroys prior data.
-        if current in {0, 1, 2, 3}:
-            self.connection.execute(
-                "UPDATE schema_meta SET value=? WHERE key='schema_version'",
+        with self.transaction() as connection:
+            meta = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_meta'"
+            ).fetchone()
+            if meta:
+                current = connection.execute(
+                    "SELECT value FROM schema_meta WHERE key='schema_version'"
+                ).fetchone()
+                if current is None or not str(current[0]).isdigit() or int(current[0]) > SCHEMA_VERSION:
+                    raise ValueError("invalid or unsupported database schema version")
+                if int(current[0]) == SCHEMA_VERSION:
+                    return
+                if self.writer_mode != MAINTENANCE_WRITER:
+                    raise PermissionError("older database schema requires isolated maintenance")
+            elif connection.execute(
+                """SELECT 1 FROM sqlite_master WHERE type='table' AND name NOT IN
+                ('collector_ownership','collector_ownership_history') AND name NOT LIKE 'sqlite_%'"""
+            ).fetchone():
+                raise ValueError("existing database is missing its schema version")
+            execute_schema(connection, SCHEMA)
+            ensure_ownership_schema(connection)
+            connection.execute(
+                "INSERT OR REPLACE INTO schema_meta(key,value) VALUES('schema_version',?)",
                 (str(SCHEMA_VERSION),),
             )
-        try:
-            self.connection.execute(
-                "CREATE VIRTUAL TABLE IF NOT EXISTS research_fts USING fts5(document_id UNINDEXED, title, body)"
-            )
-            self.connection.execute(
-                "INSERT OR REPLACE INTO schema_meta(key, value) VALUES('fts5', 'AVAILABLE')"
-            )
-        except sqlite3.OperationalError:
-            self.connection.execute(
-                "INSERT OR REPLACE INTO schema_meta(key, value) VALUES('fts5', 'UNAVAILABLE')"
-            )
-        self.connection.commit()
+            try:
+                connection.execute(
+                    "CREATE VIRTUAL TABLE IF NOT EXISTS research_fts USING fts5(document_id UNINDEXED, title, body)"
+                )
+            except sqlite3.OperationalError as exc:
+                if "no such module: fts5" not in str(exc).casefold():
+                    raise
+                fts = "UNAVAILABLE"
+            else:
+                fts = "AVAILABLE"
+            connection.execute("INSERT OR REPLACE INTO schema_meta VALUES('fts5',?)", (fts,))
 
     def record_provider_request(self, request: dict[str, Any]) -> None:
         """Append one redacted network request record.
@@ -451,7 +474,7 @@ class ObservatoryStore:
     def provider_requests(self, *, provider: str | None = None, limit: int = 1000) -> list[dict[str, Any]]:
         where = " WHERE provider=?" if provider else ""
         params: tuple[Any, ...] = (provider,) if provider else ()
-        rows = self.connection.execute(
+        rows = self._connection.execute(
             f"SELECT * FROM provider_requests{where} ORDER BY started_at,request_id LIMIT ?",
             (*params, limit),
         ).fetchall()
@@ -474,7 +497,7 @@ class ObservatoryStore:
             clauses.append("started_at<=?")
             params.append(iso(end))
         where = " WHERE " + " AND ".join(clauses) if clauses else ""
-        rows = self.connection.execute(
+        rows = self._connection.execute(
             f"SELECT * FROM data_gaps{where} ORDER BY started_at,gap_id LIMIT ?",
             (*params, limit),
         ).fetchall()
@@ -576,7 +599,7 @@ class ObservatoryStore:
             return cursor.rowcount == 1
 
     def latest_successful_run(self, provider: str) -> datetime | None:
-        row = self.connection.execute(
+        row = self._connection.execute(
             """SELECT started_at FROM collection_runs WHERE provider=? AND status='SUCCESS'
             ORDER BY started_at DESC LIMIT 1""",
             (provider,),
@@ -626,7 +649,7 @@ class ObservatoryStore:
             clauses.append("quality = ?")
             params.append(quality)
         if after_record_id:
-            cursor_row = self.connection.execute(
+            cursor_row = self._connection.execute(
                 "SELECT source_timestamp,record_id FROM observations WHERE record_id=?",
                 (after_record_id,),
             ).fetchone()
@@ -635,7 +658,7 @@ class ObservatoryStore:
             clauses.append("(source_timestamp > ? OR (source_timestamp = ? AND record_id > ?))")
             params.extend([cursor_row["source_timestamp"], cursor_row["source_timestamp"], after_record_id])
         where = " WHERE " + " AND ".join(clauses) if clauses else ""
-        rows = self.connection.execute(
+        rows = self._connection.execute(
             f"SELECT payload_json,record_id FROM observations{where} ORDER BY source_timestamp,record_id LIMIT ?",
             (*params, limit),
         ).fetchall()
@@ -653,7 +676,7 @@ class ObservatoryStore:
         self._write_guard()
         if not reason.strip():
             raise ValueError("revision reason is required")
-        prior = self.connection.execute(
+        prior = self._connection.execute(
             "SELECT * FROM observations WHERE record_id=?", (supersedes_record_id,)
         ).fetchone()
         if prior is None:
@@ -669,7 +692,7 @@ class ObservatoryStore:
             )
         ):
             raise ValueError("revision identity does not match superseded observation")
-        lineage = self.connection.execute(
+        lineage = self._connection.execute(
             "SELECT logical_observation_id,revision_number FROM observation_revisions WHERE record_id=?",
             (supersedes_record_id,),
         ).fetchone()
@@ -739,7 +762,7 @@ class ObservatoryStore:
         if not record_ids:
             return {}
         placeholders = ",".join("?" for _ in record_ids)
-        rows = self.connection.execute(
+        rows = self._connection.execute(
             f"SELECT * FROM observation_revisions WHERE record_id IN ({placeholders})", tuple(record_ids)
         ).fetchall()
         return {str(row["record_id"]): dict(row) for row in rows}
@@ -754,7 +777,7 @@ class ObservatoryStore:
             )
 
     def get_cursor(self, provider: str, stream: str = "DEFAULT") -> str | None:
-        row = self.connection.execute(
+        row = self._connection.execute(
             "SELECT cursor FROM provider_cursors WHERE provider=? AND stream=?", (provider, stream)
         ).fetchone()
         return None if row is None else str(row["cursor"])
@@ -834,7 +857,7 @@ class ObservatoryStore:
             clauses.append("kind = ?")
             params.append(kind)
         where = " WHERE " + " AND ".join(clauses) if clauses else ""
-        rows = self.connection.execute(
+        rows = self._connection.execute(
             f"SELECT payload_json,record_id FROM relationships{where} ORDER BY as_of,record_id LIMIT ?",
             (*params, limit),
         ).fetchall()
@@ -878,7 +901,7 @@ class ObservatoryStore:
         params = (iso(valid_at), iso(known))
         nodes = [
             dict(row)
-            for row in self.connection.execute(
+            for row in self._connection.execute(
                 """SELECT * FROM graph_nodes WHERE valid_from<=? AND recorded_at<=?
             ORDER BY node_type,natural_key,valid_from,recorded_at""",
                 params,
@@ -886,7 +909,7 @@ class ObservatoryStore:
         ]
         edges = [
             dict(row)
-            for row in self.connection.execute(
+            for row in self._connection.execute(
                 """SELECT * FROM graph_edges WHERE valid_from<=? AND recorded_at<=?
             ORDER BY edge_type,from_node_id,to_node_id,valid_from,recorded_at""",
                 params,
@@ -946,7 +969,7 @@ class ObservatoryStore:
     def pending_outcomes(self, as_of: datetime) -> list[dict[str, Any]]:
         return [
             dict(row)
-            for row in self.connection.execute(
+            for row in self._connection.execute(
                 """SELECT o.*,e.event_type,e.observed_at,e.input_snapshot_json
             FROM prospective_outcomes o JOIN prospective_events e USING(event_id)
             WHERE o.status='PENDING' AND o.matures_at<=? ORDER BY o.matures_at,o.event_id""",
@@ -1025,7 +1048,7 @@ class ObservatoryStore:
             clauses.append("recorded_at<=?")
             params.append(iso(known_at))
         where = " WHERE " + " AND ".join(clauses) if clauses else ""
-        rows = self.connection.execute(
+        rows = self._connection.execute(
             f"SELECT * FROM event_state_history{where} ORDER BY recorded_at,"
             "CASE state WHEN 'REGISTERED' THEN 0 WHEN 'PENDING_OUTCOME' THEN 1 ELSE 2 END,event_id LIMIT ?",
             (*params, limit),
@@ -1058,7 +1081,7 @@ class ObservatoryStore:
             )
 
     def service_status(self, service_id: str = "RAGNATELA_COLLECTOR") -> dict[str, Any]:
-        row = self.connection.execute(
+        row = self._connection.execute(
             "SELECT * FROM service_heartbeats WHERE service_id=?", (service_id,)
         ).fetchone()
         if row is None:
@@ -1066,11 +1089,11 @@ class ObservatoryStore:
         else:
             result = dict(row)
             result["metrics"] = json.loads(result.pop("metrics_json"))
-        ownership_table = self.connection.execute(
+        ownership_table = self._connection.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='collector_ownership'"
         ).fetchone()
         ownership = (
-            self.connection.execute(
+            self._connection.execute(
                 """SELECT owner_id,generation,process_id,acquired_at,heartbeat_at,
             stale_seconds,state,released_at FROM collector_ownership WHERE singleton_id=1"""
             ).fetchone()
@@ -1113,79 +1136,107 @@ class ObservatoryStore:
                 conn.execute("INSERT INTO research_fts VALUES(?,?,?)", (document_id, title, body))
 
     def search_documents(self, query: str, *, limit: int = 20) -> list[dict[str, Any]]:
-        fts = self.connection.execute("SELECT value FROM schema_meta WHERE key='fts5'").fetchone()
+        fts = self._connection.execute("SELECT value FROM schema_meta WHERE key='fts5'").fetchone()
         if fts and fts["value"] == "AVAILABLE":
-            rows = self.connection.execute(
+            rows = self._connection.execute(
                 """SELECT d.* FROM research_fts f JOIN research_documents d USING(document_id)
                 WHERE research_fts MATCH ? ORDER BY rank LIMIT ?""",
                 (query, limit),
             ).fetchall()
         else:
             pattern = f"%{query}%"
-            rows = self.connection.execute(
+            rows = self._connection.execute(
                 "SELECT * FROM research_documents WHERE title LIKE ? OR body LIKE ? ORDER BY recorded_at LIMIT ?",
                 (pattern, pattern, limit),
             ).fetchall()
         return [dict(row) for row in rows]
 
     def integrity_check(self) -> str:
-        return str(self.connection.execute("PRAGMA integrity_check").fetchone()[0])
+        return str(self._connection.execute("PRAGMA integrity_check").fetchone()[0])
 
     def backup(self, destination: Path) -> Path:
         target = Path(destination).expanduser().resolve()
-        target.parent.mkdir(parents=True, exist_ok=True)
-        output = sqlite3.connect(target)
-        try:
-            if self.writer_mode == COLLECTOR_FENCED_WRITER:
-                with self.transaction():
-                    uri = f"file:{self.path.as_posix()}?mode=ro"
-                    source = sqlite3.connect(uri, uri=True, timeout=5.0)
-                    try:
-                        source.backup(output)
-                    finally:
-                        source.close()
-            else:
-                self.connection.backup(output)
-        finally:
-            output.close()
+        guard = nullcontext() if self.read_only else self.transaction()
+        with guard, staged_database(target) as staged:
+            with (
+                closing(connect_database(self.path, read_only=True, timeout=5.0)) as source,
+                closing(sqlite3.connect(staged)) as output,
+            ):
+                output.row_factory = sqlite3.Row
+                source.backup(output)
+                output.execute("PRAGMA journal_mode = DELETE")
+                moment = self.clock().astimezone(UTC)
+                row = read_authority(output, now=moment)
+                retire_snapshot_authority(output, row)
+                manifest = _backup_manifest(read_authority(output, now=moment))
+                output.execute(
+                    """CREATE TABLE ragnatela_backup_manifest (
+                    singleton_id INTEGER PRIMARY KEY CHECK(singleton_id=1), payload TEXT NOT NULL)"""
+                )
+                output.execute("INSERT INTO ragnatela_backup_manifest VALUES(1,?)", (manifest,))
+                output.commit()
+            publish_new(staged, target)
         return target
 
     @staticmethod
     def restore(*, backup: Path, destination: Path) -> Path:
         source = Path(backup).expanduser().resolve()
         target = Path(destination).expanduser().resolve()
-        if not source.is_file():
-            raise FileNotFoundError(source)
         if target.exists():
-            existing = sqlite3.connect(target, timeout=5.0)
-            try:
-                table = existing.execute(
-                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='collector_ownership'"
+            raise PermissionError("restore requires a new database identity")
+        with staged_database(target) as staged:
+            with (
+                closing(connect_database(source, read_only=True, timeout=5.0)) as original,
+                closing(sqlite3.connect(staged)) as output,
+            ):
+                output.row_factory = sqlite3.Row
+                original.backup(output)
+                output.execute("PRAGMA journal_mode = WAL")
+                output.execute("PRAGMA synchronous = FULL")
+                output.execute("BEGIN IMMEDIATE")
+                if output.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                    raise ValueError("backup integrity check failed")
+                table = output.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='ragnatela_backup_manifest'"
                 ).fetchone()
-                active = (
-                    existing.execute(
-                        "SELECT 1 FROM collector_ownership WHERE singleton_id=1 AND state='ACTIVE'"
-                    ).fetchone()
-                    if table
-                    else None
+                if table is None:
+                    raise ValueError("backup ownership manifest is missing")
+                entries = output.execute(
+                    "SELECT singleton_id,payload FROM ragnatela_backup_manifest"
+                ).fetchall()
+                output.execute("DROP TABLE ragnatela_backup_manifest")
+                row = read_authority(output, now=datetime.now(UTC))
+                if len(entries) != 1 or tuple(entries[0]) != (1, _backup_manifest(row)):
+                    raise ValueError("backup ownership manifest contradicts snapshot authority")
+                output.execute(
+                    "INSERT OR REPLACE INTO schema_meta VALUES('restored_state_identity',?)", (uuid4().hex,)
                 )
-                if active is not None:
-                    raise PermissionError("cannot restore over an actively owned collector database")
-            finally:
-                existing.close()
-        target.parent.mkdir(parents=True, exist_ok=True)
-        temporary = target.with_suffix(target.suffix + ".restore")
-        shutil.copy2(source, temporary)
-        conn = sqlite3.connect(temporary)
-        try:
-            result = conn.execute("PRAGMA integrity_check").fetchone()[0]
-        finally:
-            conn.close()
-        if result != "ok":
-            temporary.unlink(missing_ok=True)
-            raise ValueError("backup integrity check failed")
-        temporary.replace(target)
+                retire_snapshot_authority(output, row)
+                output.commit()
+            publish_new(staged, target)
         return target
+
+    @staticmethod
+    def is_restored_snapshot(path: Path) -> bool:
+        if not path.exists():
+            return False
+        with ObservatoryStore.open_read_only(path) as store:
+            connection = store.connection
+            meta = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_meta'"
+            ).fetchone()
+            return (
+                meta is not None
+                and connection.execute(
+                    "SELECT 1 FROM schema_meta WHERE key='restored_state_identity'"
+                ).fetchone()
+                is not None
+            )
+
+
+def _backup_manifest(row: sqlite3.Row | None) -> str:
+    authority = None if row is None else sha256(canonical_json_bytes(dict(row))).hexdigest()
+    return canonical_json_bytes({"schema": _BACKUP_SCHEMA, "authority_sha256": authority}).decode("utf-8")
 
 
 __all__ = [

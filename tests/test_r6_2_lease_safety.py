@@ -230,7 +230,7 @@ def test_offline_writer_and_restore_cannot_bypass_active_owner(tmp_path: Path) -
         backup = store.backup(tmp_path / "backup.sqlite3")
         with pytest.raises(PermissionError, match="offline writer rejected"):
             ObservatoryStore(database)
-        with pytest.raises(PermissionError, match="actively owned"):
+        with pytest.raises(PermissionError, match="requires a new database identity"):
             ObservatoryStore.restore(backup=backup, destination=database)
     owner.release()
     with ObservatoryStore(database) as offline:
@@ -277,7 +277,9 @@ def test_live_but_stale_process_is_fenced_after_atomic_takeover(tmp_path: Path) 
     old_process.start()
     assert results.get(timeout=20)[0] == "READY"
     time.sleep(0.3)
-    successor = CollectorOwnership(database, lease, stale_seconds=0.2)
+    # The predecessor still expires at 0.2 s. Give the unsupervised successor
+    # time to wait for the predecessor's replies and for Windows process exit.
+    successor = CollectorOwnership(database, lease, stale_seconds=120)
     successor_fence = successor.acquire()
     assert successor_fence.generation == 2
     commands.put("WRITE")

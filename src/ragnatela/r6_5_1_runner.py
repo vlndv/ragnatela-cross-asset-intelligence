@@ -88,6 +88,8 @@ from ragnatela.r6_5_live_ab import (
     validate_clock_preflight,
     validate_credential_material,
 )
+from ragnatela.scoped_resources import reserve_evidence_root, retain_resource_guards
+from ragnatela.windows_clock_safety import ClockEvidence, windows_clock_probe
 
 R652_PROTOCOL_ID = "RAGNATELA_R6_5_2_LIVE_TRANSPORT_AB_V3"
 R652_AUTHORIZATION_SCHEMA = "RAGNATELA_R6_5_2_OWNER_AUTHORIZATION_V2"
@@ -363,49 +365,6 @@ def validate_authorization(
     return sha256(canonical_json_bytes(dict(receipt))).hexdigest()
 
 
-@dataclass(frozen=True, slots=True)
-class ClockEvidence:
-    synchronized: bool
-    absolute_offset_seconds: float
-    source: str
-    leap_indicator: int | None = None
-    stratum: int | None = None
-
-
-def windows_clock_probe() -> ClockEvidence:
-    if os.name != "nt":
-        raise RuntimeError("R6.5.2 live execution requires Windows Time")
-    w32tm = Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "System32" / "w32tm.exe"
-    status = subprocess.run(
-        [str(w32tm), "/query", "/status", "/verbose"],
-        check=True,
-        capture_output=True,
-        text=True,
-        timeout=15,
-    ).stdout
-    source_match = re.search(r"(?im)^Source:\s*(.+?)\s*$", status)
-    leap_match = re.search(r"(?im)^Leap Indicator:\s*(\d+)", status)
-    stratum_match = re.search(r"(?im)^Stratum:\s*(\d+)", status)
-    offset_match = re.search(r"(?im)^Phase Offset:\s*([+-]?[0-9.]+)s", status)
-    source = source_match.group(1).strip() if source_match else "UNKNOWN"
-    synchronized = bool(source_match) and source.casefold() not in {
-        "local cmos clock",
-        "free-running system clock",
-        "unknown",
-    }
-    if leap_match and int(leap_match.group(1)) == 3:
-        synchronized = False
-    if offset_match is None:
-        raise RuntimeError("Windows Time phase offset is unavailable")
-    return ClockEvidence(
-        synchronized=synchronized,
-        absolute_offset_seconds=abs(float(offset_match.group(1))),
-        source=source[:200],
-        leap_indicator=int(leap_match.group(1)) if leap_match else None,
-        stratum=int(stratum_match.group(1)) if stratum_match else None,
-    )
-
-
 def verify_git_candidate(repository_root: Path, protocol: R651Protocol) -> None:
     root = repository_root.resolve()
     git = shutil.which("git")
@@ -478,8 +437,8 @@ def _check_process_conflicts(
 def _fresh_roots(state_root: Path, evidence_root: Path) -> None:
     state = state_root.resolve()
     evidence = evidence_root.resolve()
-    if state == evidence:
-        raise AuthorizationError("state and evidence roots must be distinct")
+    if state.is_relative_to(evidence) or evidence.is_relative_to(state):
+        raise AuthorizationError("state and evidence roots must be distinct and non-overlapping")
     for root in (state, evidence):
         if root.exists() and (not root.is_dir() or any(root.iterdir())):
             raise AuthorizationError("state and private evidence roots must be absent or empty")
@@ -576,6 +535,8 @@ def resume_preflight(
         evidence_root=evidence_root,
         now=now,
     )
+    if ObservatoryStore.is_restored_snapshot(state_root / "ragnatela.sqlite3"):
+        raise AuthorizationError("restored database cannot resume an operational run")
     checkpoint = _read_json(evidence_root / "checkpoint.json")
     if checkpoint.get("schema") != protocol.checkpoint_schema or checkpoint.get("run_id") != run_id:
         raise AuthorizationError("same-run recovery checkpoint mismatch")
@@ -835,6 +796,7 @@ def _v7_incident(
         return  # Keep the original incident visible if the disk cannot accept more.
 
 
+@retain_resource_guards
 def run_live_ab(
     *,
     receipt_path: Path,
@@ -854,6 +816,7 @@ def run_live_ab(
     provider_factory: ProviderFactory = default_provider_factory,
     resume: bool = False,
     protocol_type: type[R651Protocol] = R651Protocol,
+    resource_scope: ExitStack,
 ) -> dict[str, Any]:
     """Execute one authorized run, or explicitly reconcile that same run after a crash."""
 
@@ -902,6 +865,11 @@ def run_live_ab(
             conflict_probe=conflict_probe,
             candidate_verifier=candidate_verifier,
         )
+        resource_scope.enter_context(reserve_evidence_root(evidence_root))
+        if _read_json(checkpoint_path) != checkpoint:
+            raise AuthorizationError("same-run checkpoint changed before evidence reservation")
+        if ObservatoryStore.is_restored_snapshot(config.database_path):
+            raise AuthorizationError("restored database cannot resume an operational run")
         started_at = datetime.fromisoformat(str(checkpoint["started_at"])).astimezone(UTC)
         deadline = datetime.fromisoformat(str(checkpoint["immutable_deadline"])).astimezone(UTC)
         completed = [dict(row) for row in checkpoint.get("completed_arms", [])]
@@ -921,6 +889,8 @@ def run_live_ab(
             conflict_probe=conflict_probe,
             candidate_verifier=candidate_verifier,
         )
+        resource_scope.enter_context(reserve_evidence_root(evidence_root))
+        _fresh_roots(state_root, evidence_root)
         # Root creation is the first mutation and occurs only after complete preflight.
         if v7:
             evidence_root.mkdir(parents=True, exist_ok=False)

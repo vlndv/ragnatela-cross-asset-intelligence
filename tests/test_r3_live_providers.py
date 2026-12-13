@@ -140,10 +140,9 @@ def test_provider_registry_requires_explicit_enablement_and_token() -> None:
 
 def test_schema_migrates_v1_without_discarding_observations(tmp_path: Path) -> None:
     path = tmp_path / "state.sqlite3"
-    with ObservatoryStore(path) as store:
-        store.connection.execute("UPDATE schema_meta SET value='1' WHERE key='schema_version'")
-        store.connection.commit()
-    with ObservatoryStore(path) as migrated:
+    with ObservatoryStore(path) as store, store.transaction() as connection:
+        connection.execute("UPDATE schema_meta SET value='1' WHERE key='schema_version'")
+    with ObservatoryStore.open_maintenance(path) as migrated:
         assert int(migrated.connection.execute(
             "SELECT value FROM schema_meta WHERE key='schema_version'"
         ).fetchone()[0]) == SCHEMA_VERSION

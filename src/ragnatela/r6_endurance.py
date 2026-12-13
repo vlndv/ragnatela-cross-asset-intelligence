@@ -12,6 +12,7 @@ import threading
 import time
 from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -35,6 +36,7 @@ from ragnatela.operational_monitoring import (
     persist_alerts,
 )
 from ragnatela.ownership import CollectorOwnership, OwnershipSupervisor
+from ragnatela.scoped_resources import ExclusiveWSGIServer, reserve_evidence_root, retain_resource_guards
 from ragnatela.terminal_dashboard import SCREENS, DashboardReader
 
 R6_PROTOCOL_VERSION_V1 = "RAGNATELA_R6_24H_PROTOCOL_V1"
@@ -419,6 +421,7 @@ def _source_coverage(store: ObservatoryStore, started_at: datetime) -> list[dict
     return [dict(row) for row in rows]
 
 
+@retain_resource_guards
 def run_r6_qualification(
     *,
     plan: R6EndurancePlan,
@@ -430,11 +433,10 @@ def run_r6_qualification(
     clock: Callable[[], datetime] = now_utc,
     monotonic: Callable[[], float] = time.monotonic,
     sleeper: Callable[[float], None] = time.sleep,
+    resource_scope: ExitStack,
 ) -> dict[str, Any]:
     """Execute one fixed-deadline segment; resume never moves the original deadline."""
     evidence_root = Path(evidence_root).expanduser().resolve()
-    evidence_root.mkdir(parents=True, exist_ok=True)
-    config.ensure_directories()
     provider_ids = tuple(provider.provider_id for provider in providers)
     fingerprint = plan.fingerprint(config, provider_ids)
     receipt_sha256 = validate_owner_authorization(
@@ -444,6 +446,9 @@ def run_r6_qualification(
         evidence_root=evidence_root,
         environment=environment,
     )
+    resource_scope.enter_context(reserve_evidence_root(evidence_root))
+    evidence_root.mkdir(parents=True, exist_ok=True)
+    config.ensure_directories()
     runtime_environment = os.environ if environment is None else environment
     credential_source = runtime_environment.get("RAGNATELA_OANDA_CREDENTIAL_SOURCE", "NOT_CONFIGURED")
     paths = _checkpoint_paths(evidence_root)
@@ -575,6 +580,7 @@ def run_r6_qualification(
                 "127.0.0.1",
                 plan.api_port,
                 create_app(database_path=config.database_path, api_token=api_token),
+                server_class=ExclusiveWSGIServer,
                 handler_class=_QuietHandler,
             )
             thread = threading.Thread(target=server.serve_forever, name="ragnatela-r6-api", daemon=True)

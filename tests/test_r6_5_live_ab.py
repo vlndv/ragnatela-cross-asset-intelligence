@@ -297,12 +297,18 @@ def test_stale_stop_is_cleared_before_ownership_becomes_visible(
     config.stop_path.write_text("stale", encoding="utf-8")
     observed: list[bool] = []
     original = CollectorOwnership.acquire
+    publish = CollectorOwnership._write_mirror
 
     def checked_acquire(ownership: CollectorOwnership):
-        observed.append(not config.stop_path.exists())
+        assert config.stop_path.read_text(encoding="utf-8") == "stale"
         return original(ownership)
 
+    def checked_publish(ownership: CollectorOwnership, moment: datetime):
+        observed.append(not config.stop_path.exists())
+        return publish(ownership, moment)
+
     monkeypatch.setattr(CollectorOwnership, "acquire", checked_acquire)
+    monkeypatch.setattr(CollectorOwnership, "_write_mirror", checked_publish)
     service = CollectorService(config, ())
     thread = threading.Thread(target=service.run_forever)
     thread.start()
@@ -312,7 +318,7 @@ def test_stale_stop_is_cleared_before_ownership_becomes_visible(
     service.request_stop()
     thread.join(timeout=3)
     assert not thread.is_alive()
-    assert observed == [True]
+    assert observed and observed[0] is True
 
 
 def test_immutable_deadline_is_exact_and_requires_aware_start() -> None:

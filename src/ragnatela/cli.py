@@ -38,6 +38,7 @@ from ragnatela.r6_endurance import (
     run_r6_qualification,
 )
 from ragnatela.research_memory import answer_question
+from ragnatela.scoped_resources import ExclusiveWSGIServer
 from ragnatela.service_spec import (
     linux_systemd_unit,
     windows_r6_qualification_task_xml,
@@ -537,6 +538,7 @@ def main(argv: list[str] | None = None) -> int:
         validated.host,
         validated.port,
         create_app(database_path=served_database, api_token=api_token),
+        server_class=ExclusiveWSGIServer,
         handler_class=StructuredRequestHandler,
     ) as server:
         server.serve_forever()

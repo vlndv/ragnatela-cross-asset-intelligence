@@ -135,14 +135,15 @@ def test_r6_smoke_runs_bounded_authenticated_readers_and_backup(tmp_path: Path) 
         heartbeat_seconds=0.01,
         lease_stale_seconds=1,
     )
+    duration = 1.0
     result = run_r6_qualification(
-        plan=plan(),
+        plan=plan(duration_seconds=duration),
         config=config,
         providers=tuple(EmptyProvider(provider) for provider in PROVIDERS),
         evidence_root=tmp_path / "evidence",
     )
     assert result["classification"] == "R6_ENGINEERING_SMOKE_PASS"
-    assert result["actual_elapsed_seconds"] == pytest.approx(0.2, abs=0.05)
+    assert result["actual_elapsed_seconds"] == pytest.approx(duration, abs=0.05)
     assert result["gates"]["api_authenticated_read_only"] is True
     assert result["gates"]["terminal_independence"] is True
     assert result["gates"]["backup_restore"] is True
@@ -221,7 +222,8 @@ def test_monitoring_detects_wal_growth_without_modifying_database(tmp_path: Path
             metrics={"queue_backlog": 0, "queue_limit": 10},
         )
         wal = database.with_name(database.name + "-wal")
-        wal.write_bytes(b"x" * 32)
+        existing_wal = wal.read_bytes()
+        assert len(existing_wal) > 16
         alerts = evaluate_operational_health(
             store,
             now=datetime.now(UTC),
@@ -230,6 +232,7 @@ def test_monitoring_detects_wal_growth_without_modifying_database(tmp_path: Path
             maximum_wal_bytes=16,
         )
         assert "EXCESSIVE_WAL_GROWTH" in {row["alert_type"] for row in alerts}
+        assert wal.read_bytes() == existing_wal
 
 
 @pytest.mark.parametrize(("status", "rate_limit"), [(504, "NOT_OBSERVED"), (429, "OBSERVED")])

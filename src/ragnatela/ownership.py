@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import math
 import os
+import re
 import sqlite3
 import threading
 import time
@@ -16,6 +18,7 @@ from uuid import uuid4
 
 from ragnatela.canonical import canonical_json_bytes
 from ragnatela.observatory_contracts import iso
+from ragnatela.sqlite_authority import connect_database, database_identity, execute_schema
 
 OWNERSHIP_SCHEMA = """
 CREATE TABLE IF NOT EXISTS collector_ownership (
@@ -52,12 +55,17 @@ class OwnershipLostError(RuntimeError):
     """The caller's token/generation is no longer write-authorized."""
 
 
+class OwnershipStateError(PermissionError):
+    """The authoritative database cannot establish a valid ownership state."""
+
+
 @dataclass(frozen=True, slots=True)
 class OwnershipFence:
     owner_id: str
     owner_token: str
     generation: int
     stale_seconds: float
+    database_identity: tuple[int, int]
 
 
 def _utc_now() -> datetime:
@@ -71,7 +79,86 @@ def _token_hash(token: str) -> str:
 
 
 def ensure_ownership_schema(connection: sqlite3.Connection) -> None:
-    connection.executescript(OWNERSHIP_SCHEMA)
+    execute_schema(connection, OWNERSHIP_SCHEMA)
+
+
+def _authority_time(value: object) -> datetime:
+    try:
+        result = datetime.fromisoformat(str(value))
+    except ValueError as exc:
+        raise OwnershipStateError("invalid ownership timestamp") from exc
+    if result.utcoffset() is None:
+        raise OwnershipStateError("ownership timestamp lacks an offset")
+    return result
+
+
+def read_authority(connection: sqlite3.Connection, *, now: datetime) -> sqlite3.Row | None:
+    """Validate externally persisted authority while the caller holds its transaction."""
+    if connection.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='ragnatela_backup_manifest'"
+    ).fetchone():
+        raise OwnershipStateError("backup must be restored before acquiring write authority")
+    tables = connection.execute(
+        """SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND
+        name IN ('collector_ownership','collector_ownership_history')"""
+    ).fetchone()[0]
+    if tables == 0:
+        meta = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_meta'"
+        ).fetchone()
+        if meta is not None:
+            version = connection.execute(
+                "SELECT value FROM schema_meta WHERE key='schema_version'"
+            ).fetchone()
+            if version is None or version[0] not in {"0", "1", "2", "3"}:
+                raise OwnershipStateError("current database is missing authoritative ownership schema")
+        return None
+    if tables != 2:
+        raise OwnershipStateError("incomplete ownership schema")
+    rows = connection.execute("SELECT * FROM collector_ownership").fetchall()
+    generation = connection.execute("SELECT MAX(generation) FROM collector_ownership_history").fetchone()[0]
+    if not rows and generation is None:
+        return None
+    if len(rows) != 1:
+        raise OwnershipStateError("missing or non-singleton authoritative ownership")
+    row = rows[0]
+    try:
+        valid = (
+            row["singleton_id"] == 1
+            and row["state"] in {"ACTIVE", "RELEASED"}
+            and isinstance(row["generation"], int)
+            and row["generation"] > 0
+            and row["generation"] == generation
+            and isinstance(row["process_id"], int)
+            and row["process_id"] > 0
+            and re.fullmatch(r"[0-9a-f]{32}", str(row["owner_id"])) is not None
+            and re.fullmatch(r"[0-9a-f]{32}", str(row["owner_token"])) is not None
+            and math.isfinite(float(row["stale_seconds"]))
+            and float(row["stale_seconds"]) > 0
+        )
+        heartbeat = _authority_time(row["heartbeat_at"])
+        acquired = _authority_time(row["acquired_at"])
+        released = row["released_at"]
+    except (IndexError, KeyError, TypeError, ValueError) as exc:
+        raise OwnershipStateError("malformed authoritative ownership record") from exc
+    if not valid or not acquired <= heartbeat <= now:
+        raise OwnershipStateError("invalid authoritative ownership identity or clock")
+    if row["state"] == "ACTIVE":
+        if released is not None:
+            raise OwnershipStateError("active ownership has a release timestamp")
+    elif not heartbeat <= _authority_time(released) <= now:
+        raise OwnershipStateError("invalid ownership release timestamp")
+    return row
+
+
+def retire_snapshot_authority(connection: sqlite3.Connection, row: sqlite3.Row | None) -> None:
+    """Invalidate copied capabilities in unpublished staging while preserving generation history."""
+    if row is not None:
+        connection.execute(
+            """UPDATE collector_ownership SET owner_id=?,owner_token=?,state='RELEASED',
+            released_at=heartbeat_at WHERE singleton_id=1""",
+            (uuid4().hex, uuid4().hex),
+        )
 
 
 def verify_fence(
@@ -80,7 +167,14 @@ def verify_fence(
     *,
     now: datetime | None = None,
 ) -> None:
-    row = connection.execute("SELECT * FROM collector_ownership WHERE singleton_id=1").fetchone()
+    moment = (now or _utc_now()).astimezone(UTC)
+    try:
+        path = Path(connection.execute("PRAGMA database_list").fetchone()[2])
+        if database_identity(path) != fence.database_identity:
+            raise OwnershipLostError("collector database identity changed")
+        row = read_authority(connection, now=moment)
+    except (OSError, sqlite3.Error) as exc:
+        raise OwnershipLostError("collector ownership could not be established") from exc
     if row is None:
         raise OwnershipLostError("collector ownership row is missing")
     values = (
@@ -102,7 +196,6 @@ def verify_fence(
         or int(values["generation"]) != fence.generation
     ):
         raise OwnershipLostError("collector ownership token or generation changed")
-    moment = (now or _utc_now()).astimezone(UTC)
     heartbeat = datetime.fromisoformat(str(values["heartbeat_at"]))
     age = (moment - heartbeat).total_seconds()
     stale_seconds = min(float(values["stale_seconds"]), fence.stale_seconds)
@@ -123,38 +216,22 @@ class CollectorOwnership:
         stale_seconds: float,
         clock: Callable[[], datetime] = _utc_now,
         timeout: float = 30.0,
+        before_activation: Callable[[], None] | None = None,
     ) -> None:
-        if stale_seconds <= 0:
+        if not math.isfinite(stale_seconds) or stale_seconds <= 0:
             raise ValueError("stale_seconds must be positive")
         self.database_path = Path(database_path).expanduser().resolve()
         self.lease_path = Path(lease_path).expanduser().resolve()
         self.stale_seconds = float(stale_seconds)
         self.clock = clock
         self.timeout = timeout
+        self.before_activation = before_activation
         self.owner_id = uuid4().hex
         self.owner_token = uuid4().hex
         self.fence: OwnershipFence | None = None
 
-    def _connect(self) -> sqlite3.Connection:
-        self.database_path.parent.mkdir(parents=True, exist_ok=True)
-        connection = sqlite3.connect(self.database_path, timeout=self.timeout)
-        connection.row_factory = sqlite3.Row
-        connection.execute("PRAGMA foreign_keys = ON")
-        connection.execute(f"PRAGMA busy_timeout = {max(1, int(self.timeout * 1000))}")
-        deadline = time.monotonic() + self.timeout
-        while True:
-            try:
-                connection.execute("PRAGMA journal_mode = WAL")
-                connection.execute("PRAGMA synchronous = FULL")
-                ensure_ownership_schema(connection)
-                connection.commit()
-                return connection
-            except sqlite3.OperationalError as exc:
-                connection.rollback()
-                if "locked" not in str(exc).lower() or time.monotonic() >= deadline:
-                    connection.close()
-                    raise
-                time.sleep(0.02)
+    def _connect(self, *, create: bool = False) -> sqlite3.Connection:
+        return connect_database(self.database_path, create=create, timeout=self.timeout)
 
     def _mirror_payload(self, moment: datetime) -> dict[str, object]:
         if self.fence is None:
@@ -203,11 +280,11 @@ class CollectorOwnership:
             return
 
     def acquire(self) -> OwnershipFence:
-        moment = self.clock().astimezone(UTC)
-        connection = self._connect()
+        connection = self._connect(create=True)
         try:
             connection.execute("BEGIN IMMEDIATE")
-            row = connection.execute("SELECT * FROM collector_ownership WHERE singleton_id=1").fetchone()
+            moment = self.clock().astimezone(UTC)
+            row = read_authority(connection, now=moment)
             predecessor: int | None = None
             event_type = "ACQUIRED"
             if row is not None:
@@ -218,13 +295,20 @@ class CollectorOwnership:
                     raise ActiveOwnershipError(
                         f"collector generation {predecessor} is active for pid {row['process_id']}"
                     )
-                if age < 0 and row["state"] == "ACTIVE":
-                    raise ActiveOwnershipError("active collector heartbeat is in the future")
                 event_type = "STALE_TAKEOVER" if row["state"] == "ACTIVE" else "ACQUIRED"
                 generation = predecessor + 1
             else:
+                if self.lease_path.exists():
+                    raise OwnershipStateError("lease mirror exists without authoritative ownership")
+                ensure_ownership_schema(connection)
                 generation = 1
-            self.fence = OwnershipFence(self.owner_id, self.owner_token, generation, self.stale_seconds)
+            self.fence = OwnershipFence(
+                self.owner_id,
+                self.owner_token,
+                generation,
+                self.stale_seconds,
+                database_identity(self.database_path),
+            )
             connection.execute(
                 """INSERT INTO collector_ownership(
                 singleton_id,owner_id,owner_token,generation,process_id,acquired_at,
@@ -260,6 +344,8 @@ class CollectorOwnership:
             )
             if event_type == "STALE_TAKEOVER" and predecessor is not None:
                 self._archive_predecessor_mirror(predecessor, moment)
+            if self.before_activation is not None:
+                self.before_activation()
             self._write_mirror(moment)
             connection.commit()
             return self.fence
@@ -273,10 +359,10 @@ class CollectorOwnership:
     def heartbeat(self) -> None:
         if self.fence is None:
             raise OwnershipLostError("collector ownership is not acquired")
-        moment = self.clock().astimezone(UTC)
         connection = self._connect()
         try:
             connection.execute("BEGIN IMMEDIATE")
+            moment = self.clock().astimezone(UTC)
             verify_fence(connection, self.fence, now=moment)
             connection.execute(
                 """UPDATE collector_ownership SET heartbeat_at=?
@@ -297,12 +383,19 @@ class CollectorOwnership:
         if self.fence is None:
             return False
         fence = self.fence
-        moment = self.clock().astimezone(UTC)
         connection = self._connect()
         released = False
         try:
             connection.execute("BEGIN IMMEDIATE")
-            row = connection.execute("SELECT * FROM collector_ownership WHERE singleton_id=1").fetchone()
+            moment = self.clock().astimezone(UTC)
+            try:
+                if database_identity(self.database_path) != fence.database_identity:
+                    connection.rollback()
+                    return False
+                row = read_authority(connection, now=moment)
+            except OSError:
+                connection.rollback()
+                return False
             if row is None or (
                 row["state"] != "ACTIVE"
                 or row["owner_id"] != fence.owner_id

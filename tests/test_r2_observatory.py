@@ -144,7 +144,7 @@ def test_pre_release_schema_zero_migrates_deterministically(tmp_path: Path) -> N
     connection.execute("INSERT INTO schema_meta VALUES('schema_version','0')")
     connection.commit()
     connection.close()
-    with ObservatoryStore(path) as store:
+    with ObservatoryStore.open_maintenance(path) as store:
         assert store.connection.execute(
             "SELECT value FROM schema_meta WHERE key='schema_version'"
         ).fetchone()[0] == str(SCHEMA_VERSION)

@@ -430,6 +430,7 @@ class CollectorService:
             self.config.lease_path,
             stale_seconds=self.config.lease_stale_seconds,
             clock=self.clock,
+            before_activation=lambda: self.config.stop_path.unlink(missing_ok=True),
         )
         previous_handlers: dict[int, object] = {}
 
@@ -443,7 +444,6 @@ class CollectorService:
                 pass
         try:
             with ExitStack() as resources:
-                self.config.stop_path.unlink(missing_ok=True)
                 resources.enter_context(ownership)
                 if ownership.fence is None:
                     raise RuntimeError("collector ownership acquisition returned no fence")

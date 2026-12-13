@@ -7,6 +7,7 @@ import os
 import statistics
 import time
 from collections.abc import Callable
+from contextlib import ExitStack
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -32,6 +33,7 @@ from ragnatela.operational_monitoring import (
     persist_alerts,
 )
 from ragnatela.ownership import CollectorOwnership, OwnershipSupervisor
+from ragnatela.scoped_resources import reserve_evidence_root, retain_resource_guards
 
 BOUNDED_AUTHORIZATION = "R5_BOUNDED_SUPERVISED"
 SOAK_AUTHORIZATION = "R5_OWNER_APPROVED_24H_SOAK"
@@ -222,6 +224,7 @@ def _resource_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
     return result
 
 
+@retain_resource_guards
 def run_bounded_endurance(
     *,
     plan: EndurancePlan,
@@ -231,14 +234,17 @@ def run_bounded_endurance(
     clock: Callable[[], datetime] = now_utc,
     monotonic: Callable[[], float] = time.monotonic,
     sleeper: Callable[[float], None] = time.sleep,
+    resource_scope: ExitStack,
 ) -> dict[str, Any]:
     """Run one fixed window; never restart itself and never exceed the frozen deadline."""
-    config.ensure_directories()
     provider_ids = tuple(provider.provider_id for provider in providers)
+    config_fingerprint = plan.fingerprint(config, provider_ids)
+    resource_scope.enter_context(reserve_evidence_root(evidence_root))
+    config.ensure_directories()
     evidence = EnduranceEvidence(
         evidence_root,
         plan=plan,
-        config_fingerprint=plan.fingerprint(config, provider_ids),
+        config_fingerprint=config_fingerprint,
     )
     service = CollectorService(
         config,
@@ -252,6 +258,7 @@ def run_bounded_endurance(
         config.lease_path,
         stale_seconds=config.lease_stale_seconds,
         clock=clock,
+        before_activation=lambda: config.stop_path.unlink(missing_ok=True),
     )
     started_utc = clock().astimezone(UTC)
     started_monotonic = monotonic()
@@ -270,7 +277,6 @@ def run_bounded_endurance(
         OwnershipSupervisor(ownership, interval_seconds=config.heartbeat_seconds) as supervisor,
     ):
         service._ownership_supervisor = supervisor
-        config.stop_path.unlink(missing_ok=True)
         initial_counts = _counts(store)
         initial_snapshot = build_intelligence_snapshot(
             store, valid_as_of=started_utc, known_at=started_utc, generated_at=started_utc

@@ -64,9 +64,9 @@ def test_schema_v3_migrates_without_discarding_v2_observations(tmp_path: Path) -
     path = tmp_path / "memory.sqlite3"
     with ObservatoryStore(path) as store:
         assert store.insert_observation(observation("2000"))
-        store.connection.execute("UPDATE schema_meta SET value='2' WHERE key='schema_version'")
-        store.connection.commit()
-    with ObservatoryStore(path) as store:
+        with store.transaction() as connection:
+            connection.execute("UPDATE schema_meta SET value='2' WHERE key='schema_version'")
+    with ObservatoryStore.open_maintenance(path) as store:
         assert store.connection.execute(
             "SELECT value FROM schema_meta WHERE key='schema_version'"
         ).fetchone()[0] == str(SCHEMA_VERSION)

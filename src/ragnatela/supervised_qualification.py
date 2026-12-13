@@ -11,6 +11,7 @@ import statistics
 import subprocess
 import sys
 import time
+from contextlib import ExitStack
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from hashlib import sha256
@@ -36,6 +37,7 @@ from ragnatela.operational_monitoring import (
     persist_alerts,
 )
 from ragnatela.provider_registry import configured_providers
+from ragnatela.scoped_resources import reserve_evidence_root, retain_resource_guards
 from ragnatela.terminal_dashboard import SCREENS, DashboardReader
 
 EXPECTED_PROVIDERS = (
@@ -486,6 +488,7 @@ def qualification_pass(summary: dict[str, Any]) -> bool:
     )
 
 
+@retain_resource_guards
 def run_supervised_qualification(
     *,
     run_id: str,
@@ -493,8 +496,10 @@ def run_supervised_qualification(
     evidence_root: Path,
     schedule: SupervisedSchedule,
     api_port: int,
+    resource_scope: ExitStack,
 ) -> dict[str, Any]:
     schedule.validate()
+    resource_scope.enter_context(reserve_evidence_root(evidence_root))
     if evidence_root.exists() and any(evidence_root.iterdir()):
         raise FileExistsError("private evidence root must be empty")
     evidence_root.mkdir(parents=True, exist_ok=True)
