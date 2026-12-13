@@ -1,0 +1,157 @@
+{
+  "schema": "RAGNATELA_R6_7_ENGINEERING_CANDIDATE_MANIFEST_V1",
+  "classification": "R6_7_STORAGE_AND_RESOURCE_FENCING_PASS",
+  "branch": "research/r6-7-scoped-resource-fencing",
+  "executable_commit": "59a287a64215ef1fc5339c0e49aa4368c2b52c1d",
+  "executable_tree": "5d8564aa458fa99806a9116c7ee689d3b0cb1cb0",
+  "executable_parent": "ee2630ba395161d3db9cd9019e5c62c074a26719",
+  "protocol_identity": "RAGNATELA_R6_7_RESOURCE_OWNERSHIP_PROTOCOL_V1",
+  "protocol_fingerprint_sha256": "1c7dc408fee31330bf0621b80bfd8eb2f537bfa6aba66ed458826ae693429059",
+  "canonical_protocol_payload": {
+    "identity": "RAGNATELA_R6_7_RESOURCE_OWNERSHIP_PROTOCOL_V1",
+    "scope": "ENGINEERING_ONLY",
+    "executable_commit": "59a287a64215ef1fc5339c0e49aa4368c2b52c1d",
+    "executable_tree": "5d8564aa458fa99806a9116c7ee689d3b0cb1cb0",
+    "required_process_policy": "MANDATORY_V7_DISCOVERY_AND_EXACT_LAUNCHER_ATTRIBUTION",
+    "baseline_v7": {
+      "executable_commit": "25672118885c224f22144c8c7e3dcace4d73d7d3",
+      "executable_tree": "fa70a3853b487e9fe6c75b1c2ea3c719c9822f23",
+      "documentation_head": "12f3864067f3cda45dc387fd0a554d22b0d48e90",
+      "protocol": "RAGNATELA_R6_5_5_LIVE_TRANSPORT_AB_V7",
+      "fingerprint": "6737f9224ad1b10a5043ce10263aa1d251922fae3c14ad1a4df43545300e3f4d"
+    },
+    "storage_authority": {
+      "engines": "LOCAL_FIXED_WINDOWS_VOLUME_AND_SINGLE_LINK_DATABASE",
+      "acquisition": "SQLITE_BEGIN_IMMEDIATE_VALIDATED_SINGLETON",
+      "fence": [
+        "OWNER_ID",
+        "TOKEN",
+        "GENERATION",
+        "FILE_IDENTITY",
+        "FRESHNESS"
+      ],
+      "public_query_handle": "SQLITE_READ_ONLY",
+      "bootstrapping": "FENCED_DDL_OR_EXPLICIT_UNOWNED_MAINTENANCE",
+      "offline_mutation": "RECHECK_NO_ACTIVE_AUTHORITY_UNDER_WRITE_RESERVATION",
+      "restore": "MANIFEST_VALIDATED_NEW_IDENTITY_ONLY_RETIRE_COPIED_CAPABILITY",
+      "on_authority_uncertainty": "REJECT_BEFORE_MUTATION"
+    },
+    "scoped_resources": {
+      "evidence": "HELD_WINDOWS_BYTE_RANGE_LOCK_AND_REVALIDATED_RUN_BINDING",
+      "listener": "WINDOWS_SO_EXCLUSIVEADDRUSE_ON_BOUND_LISTENER",
+      "backup_restore": "PRIVATE_STAGING_AND_NO_REPLACE_PUBLICATION",
+      "journal_and_checkpoint": "BOUND_EVIDENCE_SCOPE_AND_FROZEN_SAME_RUN_RECOVERY",
+      "stop_signal": "STATE_NAMESPACE_AND_AUTHORITATIVE_ACTIVATION"
+    },
+    "windows_time": {
+      "service_running": true,
+      "leap_indicator": 0,
+      "minimum_stratum": 1,
+      "maximum_stratum": 15,
+      "non_local_source": true,
+      "sync_error": 0,
+      "maximum_offset_seconds": 2,
+      "maximum_sync_age_seconds": 3600,
+      "maximum_sample_age_seconds": 30
+    },
+    "frozen_experiment": {
+      "provider": "OANDA_PRACTICE",
+      "method": "GET",
+      "routes": [
+        "/v3/instruments/XAU_USD/candles",
+        "/v3/instruments/XAG_USD/candles"
+      ],
+      "parameters": {
+        "count": 48,
+        "granularity": "M5",
+        "price": "MBA",
+        "smooth": "false"
+      },
+      "completed_candles_only": true,
+      "tls_verification": true,
+      "blocks": 30,
+      "nominal_block_interval_seconds": 60,
+      "alternation": [
+        "A_B",
+        "B_A"
+      ],
+      "transports": [
+        "PER_REQUEST",
+        "PERSISTENT_EXPERIMENTAL"
+      ],
+      "scheduled_gets": 120,
+      "charged_get_ceiling": 480,
+      "monotonic_duration_seconds": 1800,
+      "max_attempts": 4,
+      "retry_delays_seconds": [
+        1,
+        2,
+        4
+      ],
+      "circuit_threshold": 5,
+      "circuit_reset_seconds": 300,
+      "deadline_contract": "V7_APPLICATION_CUTOFF_CONSERVATIVE_UNCERTAIN_WRITE_CHARGE_NO_REPLAY",
+      "physical_egress_guarantee": false,
+      "expenditure_ceiling_usd": "0",
+      "trading_authority": "NONE"
+    },
+    "shutdown": "CLOSE_TRANSPORTS_FENCED_FINAL_STATE_STOPPED_RELEASE_OWNERSHIP",
+    "live_execution_decision": "NOT_AUTHORIZED",
+    "live_candidate_prepared": false,
+    "future_requires_separate_owner_receipt": true
+  },
+  "validated_results": [
+    {
+      "evidence": "exact-full-311.xml",
+      "tests": 639,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 1,
+      "passed": 638
+    },
+    {
+      "evidence": "exact-numerical-311.xml",
+      "tests": 74,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "passed": 74
+    },
+    {
+      "evidence": "exact-ordinary-311.xml",
+      "tests": 45,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "passed": 45
+    },
+    {
+      "evidence": "exact-full-314.xml",
+      "tests": 639,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 1,
+      "passed": 638
+    },
+    {
+      "evidence": "exact-numerical-314.xml",
+      "tests": 74,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "passed": 74
+    },
+    {
+      "evidence": "exact-ordinary-314.xml",
+      "tests": 45,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "passed": 45
+    }
+  ],
+  "test_input_blobs_byte_verified": 109,
+  "package_source_members_byte_verified": 67,
+  "ordinary_windows_live_readiness": "BLOCKED_BY_DISCOVERY",
+  "live_provider_status": "NOT_AUTHORIZED_NOT_EXECUTED"
+}

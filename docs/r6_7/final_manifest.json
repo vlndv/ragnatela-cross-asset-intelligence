@@ -1,0 +1,369 @@
+{
+  "schema": "RAGNATELA_R6_7_FINAL_MANIFEST_V1",
+  "task_identity": "RAGNATELA_R6_7_RESOURCE_OWNERSHIP_AND_STORAGE_FENCING_V1",
+  "classification": "R6_7_STORAGE_AND_RESOURCE_FENCING_PASS",
+  "executable_commit": "59a287a64215ef1fc5339c0e49aa4368c2b52c1d",
+  "executable_tree": "5d8564aa458fa99806a9116c7ee689d3b0cb1cb0",
+  "protocol_identity": "RAGNATELA_R6_7_RESOURCE_OWNERSHIP_PROTOCOL_V1",
+  "protocol_fingerprint_sha256": "1c7dc408fee31330bf0621b80bfd8eb2f537bfa6aba66ed458826ae693429059",
+  "r6_6_published_ref": "research/r6-6-authoritative-ownership",
+  "r6_6_verified_remote_head": "ee2630ba395161d3db9cd9019e5c62c074a26719",
+  "ordinary_windows_live_readiness": "BLOCKED_BY_DISCOVERY",
+  "oanda_requests": 0,
+  "provider_credentials_accessed": false,
+  "live_receipt_created": false,
+  "protected_main_commit": "5f99c50ea4ccb639dcd0c6699db9aec3cb91c9d7",
+  "protected_r6_2_classification": "R6_24H_ENDURANCE_PARTIAL",
+  "test_results": [
+    {
+      "evidence": "exact-full-311.xml",
+      "tests": 639,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 1,
+      "passed": 638
+    },
+    {
+      "evidence": "exact-numerical-311.xml",
+      "tests": 74,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "passed": 74
+    },
+    {
+      "evidence": "exact-ordinary-311.xml",
+      "tests": 45,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "passed": 45
+    },
+    {
+      "evidence": "exact-full-314.xml",
+      "tests": 639,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 1,
+      "passed": 638
+    },
+    {
+      "evidence": "exact-numerical-314.xml",
+      "tests": 74,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "passed": 74
+    },
+    {
+      "evidence": "exact-ordinary-314.xml",
+      "tests": 45,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "passed": 45
+    }
+  ],
+  "changed_candidate_files": [
+    {
+      "path": "src/ragnatela/cli.py",
+      "sha256": "b75169d6ac71d7af634beb1bc06eb4f25ee679eb388f1ecc054b341b065d6422"
+    },
+    {
+      "path": "src/ragnatela/endurance.py",
+      "sha256": "eb64bd779aa54a8e86d749ae753bb82aee6040d3e8c5de9513316d4a72941bc1"
+    },
+    {
+      "path": "src/ragnatela/observatory_service.py",
+      "sha256": "13905bdfc8c05902c7fbc95499a1610d7a2b88a10ebd5ef5ed5f3f2648186670"
+    },
+    {
+      "path": "src/ragnatela/observatory_storage.py",
+      "sha256": "b00f3aa7d8349da0d512e1e317da51fe832dd4d6168d480667e353c8887c5ae2"
+    },
+    {
+      "path": "src/ragnatela/ownership.py",
+      "sha256": "dad33d06cf8c7a829bed272ce1581d1b3487304fe40ebb28b45c2cbabfb0b052"
+    },
+    {
+      "path": "src/ragnatela/r6_5_1_runner.py",
+      "sha256": "eb435e4e75f3535840f4b8f08128f50bdd05b6b1b9c7a53f459c4bda57156939"
+    },
+    {
+      "path": "src/ragnatela/r6_endurance.py",
+      "sha256": "853fe709aa4dbdffd811826edd5335a77847eff0daeaefc0e514017d7bdfc7c5"
+    },
+    {
+      "path": "src/ragnatela/scoped_resources.py",
+      "sha256": "0ae32521979bb39992ff84b744294810bc9889dabc1d1635eaf4e09efa49bc13"
+    },
+    {
+      "path": "src/ragnatela/sqlite_authority.py",
+      "sha256": "c50ecdd4535f420e80e90c4b13543531ae8de8897dccf046c57a40fd88c92fd1"
+    },
+    {
+      "path": "src/ragnatela/supervised_qualification.py",
+      "sha256": "ebc9cd8da602eb53ab1ac64d4a5fa492ab328fc9cc4cf8cd8b740de77740d693"
+    },
+    {
+      "path": "src/ragnatela/windows_clock_safety.py",
+      "sha256": "cf5b6b18da3d78cd4bd409c995bfab9b338a1f027ccf3cd94ffa4dba999094bf"
+    },
+    {
+      "path": "tests/test_r2_observatory.py",
+      "sha256": "2a6fffa542a2830dea7a5812aecd9f6bbca8b32f4d99a9622e1de0e30275bad6"
+    },
+    {
+      "path": "tests/test_r3_live_providers.py",
+      "sha256": "a4a958959be82f0349c7cd641ecce2685eeb82aca1838cb2788d1605d1e48901"
+    },
+    {
+      "path": "tests/test_r4_market_memory_api.py",
+      "sha256": "dd04e6263d8cf4fcc6a0533041d7bcfe35fd444c8575af11c73424e0a910a1b5"
+    },
+    {
+      "path": "tests/test_r6_2_lease_safety.py",
+      "sha256": "b542e565aafefb076b2b8a2731270b557e72b03b5d2a0f2c899f48d53f6ea97f"
+    },
+    {
+      "path": "tests/test_r6_5_live_ab.py",
+      "sha256": "5c0dab86a52b6eea198d7e804d8fbc6fe7dc43bc15bc9c21f2ee95f9d74c9e9a"
+    },
+    {
+      "path": "tests/test_r6_7_storage_security.py",
+      "sha256": "1b64ec5edb6faedd6151ebe4b28a49894487b70e95603f6570a50b62223b8176"
+    },
+    {
+      "path": "tests/test_r6_7_windows_contention.py",
+      "sha256": "679db6fc81620d4c5a3a300fe227c301a286417945e3427eb6fe23d61658a52a"
+    },
+    {
+      "path": "tests/test_r6_operational_readiness.py",
+      "sha256": "33e43c2311552556726be765ef86349590d09711ae60b7edf0bedaf92c29d580"
+    },
+    {
+      "path": "tests/test_ragnatela_r11.py",
+      "sha256": "d4762625c74c76bc5744c097eb42c79fffcd8eb600ce2b89ae61e526385119d0"
+    }
+  ],
+  "documentation_except_manifest": [
+    {
+      "path": "docs/r6_7/MARKET_MEMORY_AND_GRAPH_PRESERVATION.md",
+      "sha256": "2b5fade2ce1e06f9f60f9221e75a71762bb53210f0ebdbc1459c02da36da79d8"
+    },
+    {
+      "path": "docs/r6_7/OFFLINE_WRITER_FENCING.md",
+      "sha256": "45ff09a0cb995e22cb58a9a7e291930905cdaec290b17da2717a0324dc6fa7c9"
+    },
+    {
+      "path": "docs/r6_7/PROCESS_DISCOVERY_PRESERVATION.md",
+      "sha256": "0421df99ff187d63a631353a76fe3e642435786dd5fa43245b7c772dfcfd4d2f"
+    },
+    {
+      "path": "docs/r6_7/R6_6_FINDINGS_REPRODUCTION.md",
+      "sha256": "fb5119144825feac7bbf995ac91171d4833ebd0a0a9133d2fab76a196e9ac268"
+    },
+    {
+      "path": "docs/r6_7/R6_7_CANDIDATE_MANIFEST.json",
+      "sha256": "944076513543b12156acc9366fd59ad7afeb4e0389ebdaf91b8f9e65d8f56f86"
+    },
+    {
+      "path": "docs/r6_7/R6_7_COMPREHENSIVE_REPORT.md",
+      "sha256": "599987f1a21f37eae3ae15ff7112a98343e25b6222f0507f694b4f7431ac548c"
+    },
+    {
+      "path": "docs/r6_7/R6_7_EXECUTIVE_REPORT.md",
+      "sha256": "52f13af12eccb6b3e77a4578c8de94f82914c23d835d3e27ec4b3eefcae010dd"
+    },
+    {
+      "path": "docs/r6_7/R6_7_FINAL_ENGINEERING_QUALIFICATION.md",
+      "sha256": "35617237a93244c45aefd9fd00688761a1f2a6a2f0497705fbf58a40d1ccecb6"
+    },
+    {
+      "path": "docs/r6_7/R6_7_OWNER_DECISION_REGISTER.md",
+      "sha256": "fe218089fb2ee00132d992f70fa325b87c67e197fd463d2904f3c6e672e010b1"
+    },
+    {
+      "path": "docs/r6_7/R6_7_REGRESSION_RESULTS.md",
+      "sha256": "bd2e1b1668c936c55bbeebba8b909d49e7c6aae880aa988161c235423c374734"
+    },
+    {
+      "path": "docs/r6_7/R6_7_RESOURCE_OWNERSHIP_PROTOCOL_V1.md",
+      "sha256": "50c2329336f4d777e34d5c93e559eb3b375c8b6fdbcfbced5b0c4c07397b7eea"
+    },
+    {
+      "path": "docs/r6_7/R6_7_SECURITY_AUDIT.md",
+      "sha256": "125264b4b8256474e4e4016f7ad2423c26c954b86a8bfb94a6c7cc2419de21b6"
+    },
+    {
+      "path": "docs/r6_7/RESTORE_GENERATION_CONTINUITY.md",
+      "sha256": "d28f39d59368bfd103db9b42ba48befaf09332e25e868573615059ba9de64d49"
+    },
+    {
+      "path": "docs/r6_7/SCOPED_RESOURCE_OWNERSHIP.md",
+      "sha256": "cd04b25a35698123f30896c2ee05ea5b9fe8edd588f8d1c857e746fdf903ee19"
+    },
+    {
+      "path": "docs/r6_7/SQLITE_OWNERSHIP_STATE_HARDENING.md",
+      "sha256": "d0a220077f5badaa515f735659a734304ffd55821ee060b571990afcbed98598"
+    },
+    {
+      "path": "docs/r6_7/STORAGE_BOOTSTRAP_AUTHORITY.md",
+      "sha256": "464a3e4d45d678cf4ee964fb97701ba884ccd9053fe5388c1ea170f40074c707"
+    },
+    {
+      "path": "docs/r6_7/V7_DEADLINE_AND_REQUEST_BUDGET_PRESERVATION.md",
+      "sha256": "471c9146bbac8a9ebf32dc49a5d5cedc17dd68f02f2e822eed4faf13ca3ac110"
+    },
+    {
+      "path": "docs/r6_7/WINDOWS_CLOCK_SAFETY.md",
+      "sha256": "e9fc6d982fb375182a8877f5959cf4a0ff2186a6173f990f7be3253155389bab"
+    },
+    {
+      "path": "docs/r6_7/WINDOWS_MULTIPROCESS_CONTENTION.md",
+      "sha256": "9c859ddc485f3d68efcc194800a7592bef318eb7b4f3e5bf5bfaa70a2f9a7150"
+    },
+    {
+      "path": "docs/r6_7/files_changed.txt",
+      "sha256": "f31a6b8719e5a88ac2cc71af951fe0e2c4bbede6973ebc03223376061199c530"
+    }
+  ],
+  "local_offline_evidence": [
+    {
+      "path": "dist/qualification/verified/exact-full-311.xml",
+      "sha256": "ad0278d37237a5c62e85f18f0ea6b753d2b8b6fac8def03bfabcd2b4f5774f3b"
+    },
+    {
+      "path": "dist/qualification/verified/exact-full-314.xml",
+      "sha256": "9e893f45b250d7ce28fcccfec23242e02ca960d126bd576008cda531bb1f7989"
+    },
+    {
+      "path": "dist/qualification/verified/exact-numerical-311.xml",
+      "sha256": "9e7eed9b463d236cb08d9dec1d1f3f728ed39ef1e7719c1f7b823582a486ea2f"
+    },
+    {
+      "path": "dist/qualification/verified/exact-numerical-314.xml",
+      "sha256": "311d1bbbea1539ea74386c957674f05fa47bbd51a8dd1a82efaaa2942d39452a"
+    },
+    {
+      "path": "dist/qualification/verified/exact-ordinary-311.xml",
+      "sha256": "743999183f1401678bb7f443203d957c43f5c6febd9a643c41fcba95609973b5"
+    },
+    {
+      "path": "dist/qualification/verified/exact-ordinary-314.xml",
+      "sha256": "6882f26157c7d4e40fbe37037e795782dca2fc69d8ef3c2c0502cd5c5522255e"
+    },
+    {
+      "path": "dist/qualification/verified/exact-native-denial-311.json",
+      "sha256": "550be477bfed1d25278f4383b35bdf4304eb577f78437e15af24fa2077dfd2b8"
+    },
+    {
+      "path": "dist/qualification/verified/exact-native-denial-314.json",
+      "sha256": "d26a50af127052d2cf706a106bb87706d130798778795ea6aee5ee65d7971b59"
+    },
+    {
+      "path": "dist/qualification/verified/exact-packages/ragnatela_cross_asset_intelligence-1.4.1.dev0-py3-none-any.whl",
+      "sha256": "dfc5f0d42508f32bee336d59bbf047ee46328d5f734dbf363e5c8e7b0b2b7ecb"
+    },
+    {
+      "path": "dist/qualification/verified/exact-packages/ragnatela_cross_asset_intelligence-1.4.1.dev0.tar.gz",
+      "sha256": "f96fadbee79ed21b96962a61db0c53bfd499b50a58a9d4e6df507679023431ba"
+    },
+    {
+      "path": "dist/qualification/verified/source-identity.log",
+      "sha256": "30ec6ac79d71c100fd3ecc61287f77c53370e9d72743d299ca0f0da2ffa5fe7d"
+    },
+    {
+      "path": "dist/qualification/verified/exact-package-build.log",
+      "sha256": "57a65e74e05608c66d3a40ebbc1aea19367f6233d633b9a2333379be9d402200"
+    },
+    {
+      "path": "dist/qualification/verified/exact-twine.log",
+      "sha256": "db680416144c1c00572a68364e812a1f45df63466658c5a1e3b7cfdc9e8819e6"
+    },
+    {
+      "path": "dist/qualification/verified/exact-package-source.log",
+      "sha256": "d690e33d9c43cc6fb3e2598dc35b9f0bc56357090d2f065e17fa7bc692b43f6c"
+    },
+    {
+      "path": "dist/qualification/verified/exact-source-secrets.json",
+      "sha256": "6b99ea579164ffa0c6c336a03d08a4a9a7098842842a6ebbda17e43ff22bcca1"
+    },
+    {
+      "path": "dist/qualification/verified/exact-ruff-changed.json",
+      "sha256": "f12cabe9b8068f8938d7a7e889cea122f958aee58ace9723629f5d4ce7a8ce06"
+    },
+    {
+      "path": "dist/qualification/verified/ruff-baseline-r11.json",
+      "sha256": "3790f2787b1a3fc719e586a05e242f6d524b1a281950071bbce7abace6084e0c"
+    },
+    {
+      "path": "dist/qualification/verified/exact-ruff-format.log",
+      "sha256": "2847c45a5bce5047b00e421998064171507270bb4255d055fd37a1f0a3982b26"
+    },
+    {
+      "path": "dist/qualification/verified/exact-bandit.json",
+      "sha256": "871d7f439704600561da9bc269de4dbd84cbcf5a0624206af28d66851bbb35dd"
+    },
+    {
+      "path": "dist/qualification/verified/exact-compile.log",
+      "sha256": "a2a08107a7cf4d283a513e0114b13cb9ddd4cb8c29d95830ab90d9e933fcab62"
+    },
+    {
+      "path": "dist/qualification/verified/dependency-cache.jsonl",
+      "sha256": "0574a6f3fbbeb97ccfced49170f6a6177fc8d7e8e3a219fc88b59cce18cc287f"
+    },
+    {
+      "path": "dist/qualification/verified/process-discovery-sanitized.json",
+      "sha256": "d0a67b9dab2e4eceef61aae087f5039c623fc85fd9832e4a0dd248e35319c053"
+    },
+    {
+      "path": "dist/qualification/verified/v7-frozen-verifier.log",
+      "sha256": "f5bfe81d49915640c597ebb40fd1498b308bdeefb2bec61fcb273f8d55617b91"
+    },
+    {
+      "path": "dist/qualification/verified/exact-ordinary-311.log",
+      "sha256": "dec5f29017909b58da1fba433bc32b27d042afecdcc5d30b75480806f43e5ed4"
+    },
+    {
+      "path": "dist/qualification/verified/exact-ordinary-314.log",
+      "sha256": "b61d051e7a5d92bf822d28208f764e5991899ab90d9fb64603b3bd4548405b3f"
+    },
+    {
+      "path": "dist/qualification/verified/exact-import-.venv311.log",
+      "sha256": "ac428e0113bf68148884f63433235ddacb6a231e6f930c63c2193baf9549fbd8"
+    },
+    {
+      "path": "dist/qualification/verified/exact-import-.venv.log",
+      "sha256": "3fe2d14ccb910f970d54bcdd0c87b76575ff2882d9129e48ceafd9b908638980"
+    },
+    {
+      "path": "dist/qualification/verified/exact-help-console-.venv311.log",
+      "sha256": "12035d479da14b862628d786e018dda8ae777745ce1f53384cb235ae0e9af219"
+    },
+    {
+      "path": "dist/qualification/verified/exact-help-console-.venv.log",
+      "sha256": "e8d9dd37240cea778de93605caf850667a6753fc32d6ccd25c534efef22d3269"
+    },
+    {
+      "path": "dist/qualification/verified/exact-help-module-.venv311.log",
+      "sha256": "12035d479da14b862628d786e018dda8ae777745ce1f53384cb235ae0e9af219"
+    },
+    {
+      "path": "dist/qualification/verified/exact-help-module-.venv.log",
+      "sha256": "e8d9dd37240cea778de93605caf850667a6753fc32d6ccd25c534efef22d3269"
+    },
+    {
+      "path": "dist/qualification/frozen-clock-reproduction.log",
+      "sha256": "dbeecedb6f58827a6a98b8eacf2544f979d92884d573076105647d186f9ae80b"
+    },
+    {
+      "path": "dist/qualification/ordinary-clock.json",
+      "sha256": "f07c2d03aef6a64af5b493ca490e9c62d03e6c277ff33f6b894ae0396cc3318b"
+    },
+    {
+      "path": "dist/qualification/r66-reproduction.json",
+      "sha256": "745100e6a072ebb3e4f9fe48bce5b731ef444d7784b92f09c41b1452ab5a502f"
+    }
+  ]
+}
