@@ -6,6 +6,7 @@ import base64
 import math
 import os
 import re
+import stat
 import subprocess
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -77,6 +78,12 @@ class LaunchBinding:
         roots = (self.state_root, self.evidence_root, self.audit_root)
         if not all(path.is_absolute() for path in roots):
             raise ValueError("R6.9 roots must be absolute")
+        for component in (self.audit_root, *self.audit_root.parents):
+            metadata = component.lstat()
+            if stat.S_ISLNK(metadata.st_mode) or (
+                getattr(metadata, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+            ):
+                raise ValueError("audit directory path contains a reparse point or symbolic link")
         canonical = tuple(path.resolve() for path in roots)
         for i, path in enumerate(canonical):
             if any(path.is_relative_to(other) or other.is_relative_to(path) for other in canonical[:i]):
@@ -189,18 +196,34 @@ def windows_powershell() -> Path:
     return root / "System32/WindowsPowerShell/v1.0/powershell.exe"
 
 
-def verify_windows_owner_signature(message: bytes, signature: str, key: Mapping[str, str]) -> bool:
+def owner_key_fingerprint(key: Mapping[str, str]) -> str:
+    """Fingerprint canonical public RSA parameters for independent owner confirmation."""
+    if set(key) != {"modulus", "exponent"}:
+        raise ConsentError("OWNER_PUBLIC_KEY_INVALID")
     try:
         modulus = base64.b64decode(key["modulus"], validate=True)
-        exponent = base64.b64decode(key["exponent"], validate=True)
+    except (TypeError, ValueError):
+        raise ConsentError("OWNER_PUBLIC_KEY_INVALID") from None
+    if (
+        len(modulus) not in (256, 384, 512)
+        or not modulus[0] & 0x80
+        or not modulus[-1] & 1
+        or base64.b64encode(modulus).decode("ascii") != key["modulus"]
+        or key["exponent"] != "AQAB"
+    ):
+        raise ConsentError("OWNER_PUBLIC_KEY_INVALID")
+    return sha256(canonical_json_bytes(dict(key))).hexdigest()
+
+
+def verify_windows_owner_signature(message: bytes, signature: str, key: Mapping[str, str]) -> bool:
+    try:
+        owner_key_fingerprint(key)
         signed = base64.b64decode(signature, validate=True)
     except (TypeError, ValueError):
         return False
     if (
-        len(modulus) not in (256, 384, 512)
-        or not modulus[0] & 0x80
-        or len(signed) != len(modulus)
-        or exponent != b"\x01\x00\x01"
+        len(signed) != len(base64.b64decode(key["modulus"]))
+        or base64.b64encode(signed).decode("ascii") != signature
     ):
         return False
     data = dict(key) | {"message": base64.b64encode(message).decode("ascii"), "signature": signature}

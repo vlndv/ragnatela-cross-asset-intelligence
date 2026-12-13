@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ctypes
+import hmac
 import json
 import os
 import re
@@ -20,7 +21,7 @@ from ragnatela.r6_9_consent import MAX_ATTEMPTS, PROTOCOL, windows_powershell
 from ragnatela.sqlite_authority import require_local_volume
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
 
     from ragnatela.r6_9_consent import LaunchBinding, VerifiedConsent
 
@@ -34,9 +35,16 @@ $data = [Console]::In.ReadToEnd() | ConvertFrom-Json
 $current = [Security.Principal.WindowsIdentity]::GetCurrent()
 $acl = Get-Acl -LiteralPath $data.path
 $allowed = @($current.User.Value, 'S-1-5-18', 'S-1-5-32-544')
-if ($acl.GetOwner([Security.Principal.SecurityIdentifier]).Value -notin $allowed) { exit 3 }
-foreach ($entry in $acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])) {
-    if ($entry.AccessControlType -eq 'Allow' -and $entry.IdentityReference.Value -notin $allowed) {
+$raw = [Security.AccessControl.RawSecurityDescriptor]::new($acl.GetSecurityDescriptorBinaryForm(), 0)
+$entries = @($acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier]))
+$distinct = @($entries | ForEach-Object { $_.IdentityReference.Value } | Sort-Object -Unique)
+if (!$acl.AreAccessRulesProtected -or !$acl.AreAccessRulesCanonical -or $raw.DiscretionaryAcl.Count -ne 3 -or
+    $entries.Count -ne 3 -or $distinct.Count -ne 3 -or
+    $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value -ne $current.User.Value) { exit 3 }
+foreach ($entry in $entries) {
+    if ($entry.AccessControlType -ne 'Allow' -or $entry.IdentityReference.Value -notin $allowed -or
+        $entry.IsInherited -or [int]$entry.FileSystemRights -ne 0x1F01FF -or
+        [int]$entry.InheritanceFlags -ne 3 -or [int]$entry.PropagationFlags -ne 0) {
         exit 3
     }
 }
@@ -119,6 +127,26 @@ def checked_record(path: Path) -> dict[str, Any]:
         raise AuditPersistenceError("AUDIT_RECORD_INVALID") from exc
 
 
+def receipt_chain_digest(records: Sequence[Path]) -> str:
+    """Seal an ordered review inventory for a separately retained chain digest."""
+    if not records or len({record.name for record in records}) != len(records):
+        raise AuditPersistenceError("AUDIT_INVENTORY_INVALID")
+    previous = "0" * 64
+    for record in records:
+        payload = checked_record(record)
+        previous = sha256(
+            canonical_json_bytes({"previous": previous, "filename": record.name, "receipt": payload})
+        ).hexdigest()
+    return previous
+
+
+def verify_receipt_chain(records: Sequence[Path], expected_digest: str) -> None:
+    if not _HEX.fullmatch(expected_digest) or not hmac.compare_digest(
+        receipt_chain_digest(records), expected_digest
+    ):
+        raise AuditPersistenceError("AUDIT_CHAIN_MISMATCH")
+
+
 def _safe_trace(trace: Mapping[str, Any]) -> dict[str, Any]:
     allowed_codes = {"code", "classification", "backend", "account_category", "integrity", "mode", "clock"}
     integers = {"pid", "parent_pid", "session", "process_creation_ticks", "parent_creation_ticks", "attempt"}
@@ -156,12 +184,8 @@ class AuditStore:
             item = root.stat()
             if not stat.S_ISDIR(item.st_mode):
                 raise AuditPersistenceError("AUDIT_DIRECTORY_REQUIRED")
-            if os.name == "nt":
-                _private_windows_directory(root)
-            elif item.st_uid != os.geteuid() or item.st_mode & 0o077:
-                raise AuditPersistenceError("AUDIT_DIRECTORY_ACL_UNVERIFIED")
             self._identity = binding.audit_file_identity
-            self._require_identity()
+            self.require_protected()
         except (OSError, subprocess.SubprocessError) as exc:
             raise AuditPersistenceError("AUDIT_DIRECTORY_UNAVAILABLE") from exc
         self._run_key = sha256(binding.run_id.encode("ascii")).hexdigest()
@@ -172,11 +196,25 @@ class AuditStore:
         if (status.st_dev, status.st_ino) != self._identity or root.resolve() != root:
             raise AuditPersistenceError("AUDIT_DIRECTORY_CHANGED")
 
-    def _write(self, name: str, payload: Mapping[str, Any]) -> Path:
+    def require_protected(self) -> None:
         try:
             self._require_identity()
-            _publish(self.binding.audit_root, name, payload)
+            root = self.binding.audit_root
+            if os.name == "nt":
+                _private_windows_directory(root)
+            else:
+                item = root.stat()
+                if item.st_uid != os.geteuid() or item.st_mode & 0o077:
+                    raise AuditPersistenceError("AUDIT_DIRECTORY_ACL_UNVERIFIED")
             self._require_identity()
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise AuditPersistenceError("AUDIT_DIRECTORY_UNAVAILABLE") from exc
+
+    def _write(self, name: str, payload: Mapping[str, Any]) -> Path:
+        try:
+            self.require_protected()
+            _publish(self.binding.audit_root, name, payload)
+            self.require_protected()
             return self.binding.audit_root / name
         except FileExistsError:
             raise

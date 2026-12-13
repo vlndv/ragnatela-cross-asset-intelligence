@@ -221,6 +221,7 @@ def check_first_credential_admission(
                 reason="READY_BEFORE_CREDENTIAL",
                 provenance=tuple(traces),
             )
+            audit.require_protected()
             still_owns()
             transport_ready()
             require_current_clock(current_clock, now())
