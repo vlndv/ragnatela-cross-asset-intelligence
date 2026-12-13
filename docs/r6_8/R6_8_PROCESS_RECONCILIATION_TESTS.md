@@ -1,0 +1,7 @@
+# Process reconciliation tests
+
+Both interpreters ran the frozen 50-case V5 Windows identity suite in the ordinary token and the full baseline suite. Coverage includes exact console and module launch, redirector alias validation, duplicate PID rejection, invalid command line, typed CIM/WMI fallback, missing provider fields, conflicting provider/native identity, PID generation mismatch, shell ancestry and genuine same-root recognition.
+
+The R6.8 harness also used real independent benign Python children. A barrier started a child after the first native sample, and another exited after being sampled. The exact before/after memberships were false/true and true/false. Both yielded the frozen membership diagnostic. Synthetic PID reuse modified only the creation tick, and synthetic missing-parent and missing-command-line fixtures altered only the relevant evidence. They remained blocking.
+
+The ordinary child with an absolute structured script entry was classified as a verified non-collector in a deliberately scoped fixture, with separate real redirector/base identities. A harmless script snippet invoked through opaque Python code remained ambiguous despite its command line being readable. Restricted provider access was denied and no per-child non-collector verdict was assigned. The scoped fixture is separate from the actual mandatory global audit. No actual BELIAL process was used, attested or altered.

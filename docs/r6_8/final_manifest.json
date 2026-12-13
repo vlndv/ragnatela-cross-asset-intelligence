@@ -1,0 +1,337 @@
+{
+  "schema": "RAGNATELA_R6_8_SECURITY_REVIEW_MANIFEST_V1",
+  "task": "RAGNATELA_R6_8_WINDOWS_LAUNCH_SAFETY_V1",
+  "classification": "R6_8_SECURITY_REVIEW_NO_CHANGE_JUSTIFIED",
+  "ordinary_windows_live_readiness": "BLOCKED",
+  "live_oanda_requests": 0,
+  "provider_credentials_accessed": false,
+  "authorized_live_receipt_created": false,
+  "protected_main": "5f99c50ea4ccb639dcd0c6699db9aec3cb91c9d7",
+  "protected_prior_experiment": "R6_24H_ENDURANCE_PARTIAL",
+  "frozen_baseline": {
+    "executable_commit": "59a287a64215ef1fc5339c0e49aa4368c2b52c1d",
+    "executable_tree": "5d8564aa458fa99806a9116c7ee689d3b0cb1cb0",
+    "documentation_head": "3972e9d72e029e7bc91f33e9dffd3ff774ca0e5b",
+    "engineering_fingerprint": "1c7dc408fee31330bf0621b80bfd8eb2f537bfa6aba66ed458826ae693429059",
+    "r6_6_review": "ee2630ba395161d3db9cd9019e5c62c074a26719",
+    "branch": "research/r6-7-scoped-resource-fencing"
+  },
+  "new_executable_commit": null,
+  "new_protocol_fingerprint": null,
+  "test_results": [
+    {
+      "file": "full-311.xml",
+      "passed": 638,
+      "tests": 639,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1
+    },
+    {
+      "file": "numeric-311.xml",
+      "passed": 74,
+      "tests": 74,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "file": "ordinary-311.xml",
+      "passed": 95,
+      "tests": 95,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "file": "full-314.xml",
+      "passed": 638,
+      "tests": 639,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1
+    },
+    {
+      "file": "numeric-314.xml",
+      "passed": 74,
+      "tests": 74,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "file": "ordinary-314.xml",
+      "passed": 95,
+      "tests": 95,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  ],
+  "review_paths_except_self": [
+    {
+      "path": "docs/r6_8/files_changed.txt",
+      "sha256": "c58f4e5669fab73c7141391833715023f15db57e0740e8929d25e5b933caccfc"
+    },
+    {
+      "path": "docs/r6_8/R6_8_ARCHITECTURE_COMPARISON.md",
+      "sha256": "67aad8afdc8cd9508c0f5292e6d85d7e221e7de30e90022c7a4133061db2c4f2"
+    },
+    {
+      "path": "docs/r6_8/R6_8_CANDIDATE_MANIFEST.json",
+      "sha256": "b2ff7758fdd9449b6641426cac859a8715ee969d19f06866a106d3eaea2ec261"
+    },
+    {
+      "path": "docs/r6_8/R6_8_CLOCK_SAFETY_REGRESSION.md",
+      "sha256": "302dd980466c74ce70a45b8877f9a685fe787560cd9ffa3353c25c1ed08d0b20"
+    },
+    {
+      "path": "docs/r6_8/R6_8_CREDENTIAL_ADMISSION_VALIDATION.md",
+      "sha256": "822288b464b57e18d2b8c3757ed1009de249794370d5482536c41ffd77a608a7"
+    },
+    {
+      "path": "docs/r6_8/R6_8_EIGHT_CIM_ISSUES.md",
+      "sha256": "af2a6ff5b1c3caa0f63cc366bc0b2356a5fe30ee8c2e7921036dcf232ed589cd"
+    },
+    {
+      "path": "docs/r6_8/R6_8_EXECUTIVE_REPORT.md",
+      "sha256": "193992fa058623b852aaabdac4b5a62c1c1bd594273fb096d56158d7ebb482e5"
+    },
+    {
+      "path": "docs/r6_8/R6_8_FINAL_ENGINEERING_QUALIFICATION.md",
+      "sha256": "3d2a30238d1338ba88fe2b35be755c120cb5d6ab59fa476000da2b122edd127b"
+    },
+    {
+      "path": "docs/r6_8/R6_8_OWNER_DECISION_REGISTER.md",
+      "sha256": "4fbe574e5a1ef0c71318970adb70308d3bee92f56bf7cd7b9fb3619b579941dc"
+    },
+    {
+      "path": "docs/r6_8/R6_8_PROCESS_DISCOVERY_DEPENDENCIES.md",
+      "sha256": "78a7c8cf2c779f106c133d041d3376d0f008540630d569e0eeca9f7d6dbe06fe"
+    },
+    {
+      "path": "docs/r6_8/R6_8_PROCESS_RECONCILIATION_TESTS.md",
+      "sha256": "4f8ec1da28748faba6a37dc6d2eab49a566a85a06c61a15ea77bf520f7b00efa"
+    },
+    {
+      "path": "docs/r6_8/R6_8_REGRESSION_RESULTS.md",
+      "sha256": "f94b0e2dd04fed251309e7f79dc7091845469c4ab10598cf8613e8dda95c5ab0"
+    },
+    {
+      "path": "docs/r6_8/R6_8_RESEARCH_INTEGRITY.md",
+      "sha256": "c74a35e51575a0971f39b8c0ca5f5cc8bbd835ed2f1457b27a88dcf97040668f"
+    },
+    {
+      "path": "docs/r6_8/R6_8_RESOURCE_GUARD_REGRESSION.md",
+      "sha256": "c727a0d39fe9e9b8b0e2fde3108075e2d842567a5d00deed2a4f222dc52d9b2d"
+    },
+    {
+      "path": "docs/r6_8/R6_8_ROOT_CAUSE_ANALYSIS.md",
+      "sha256": "99965933978f4f0d91726326376913cd092a3fcdb4c623ec8b5f600bb206a491"
+    },
+    {
+      "path": "docs/r6_8/R6_8_SECURITY_AUDIT.md",
+      "sha256": "16b2d6bc3978c87ed008529d6f86b1475921f82c568907735e218cf27145b616"
+    },
+    {
+      "path": "docs/r6_8/R6_8_SECURITY_INVARIANT_MATRIX.md",
+      "sha256": "79cf6e92de75f2cdc2023247498c9fd6c126482ee1f97738847eb5ce2e036ac3"
+    },
+    {
+      "path": "docs/r6_8/R6_8_SELECTED_LAUNCH_POLICY.md",
+      "sha256": "13203ba21e047bb6420ada81614283b9ab3d0b2dae75ec64e8aa80344f28dffb"
+    },
+    {
+      "path": "docs/r6_8/R6_8_V7_DEADLINE_AND_BUDGET_PRESERVATION.md",
+      "sha256": "208243486612bb9ee47fbb8fb7121c72b05224b3575ba9a83ead89409aa783c6"
+    },
+    {
+      "path": "docs/r6_8/R6_8_WINDOWS_LAUNCH_SAFETY_PROTOCOL_V1.md",
+      "sha256": "cdaa7214385a56ff9fec14736ea242e54c9774bcaade737dbef45c18bfaba9db"
+    },
+    {
+      "path": "docs/r6_8/R6_8_WINDOWS_MULTIPROCESS_TESTS.md",
+      "sha256": "77fae070173ca9eb79ce476eeb0d0a55ff90b1f9e0fa13c2109d405d3b2277e4"
+    },
+    {
+      "path": "docs/r6_8/validation/windows_baseline_audit.py",
+      "sha256": "d1c6b95276addd8545fef3088c07b12256f9a9686e4fd013ef09b34b6c51a9ae"
+    }
+  ],
+  "offline_evidence": [
+    {
+      "path": "dist/qualification/bandit.json",
+      "sha256": "bc594836a5deb8394df5ad568a0348812d3f31f3d45e2a2c9fbb5cf7162a4c72"
+    },
+    {
+      "path": "dist/qualification/baseline-secrets.json",
+      "sha256": "7a4ff6e7c776de3e2b17505e0f58f8a50e80406703429dd5210a5920ce492060"
+    },
+    {
+      "path": "dist/qualification/compile.log",
+      "sha256": "286ab319a71355cc62731a661a7474ae1c73f21d9348acf70d81e1417a1e5f24"
+    },
+    {
+      "path": "dist/qualification/dependency-cache.jsonl",
+      "sha256": "58fcad62da71b1f892adbb6d9632ed7080fe10b4352a9f3da2a938e780621caa"
+    },
+    {
+      "path": "dist/qualification/fresh-probes-sanitized.json",
+      "sha256": "720ab086f9f7afbd6fc7c1d006d220a628af44820793e297b831b76a16766695"
+    },
+    {
+      "path": "dist/qualification/full-311.log",
+      "sha256": "9a21027523d38a822458cbf18d38899a62da76483e155910b923a46e8fcab826"
+    },
+    {
+      "path": "dist/qualification/full-311.xml",
+      "sha256": "aded17c7e7b2c9a63f6bd0052aa7f0655da9d0fcfe5799c1e1617251eec9350d"
+    },
+    {
+      "path": "dist/qualification/full-314.log",
+      "sha256": "c889f6a63d3b09c23b77d0e2422f6bd8c42e3c3124c53a5dcdbb356318d6fa7c"
+    },
+    {
+      "path": "dist/qualification/full-314.xml",
+      "sha256": "2933a81ba16f69089c1b61cba2c6a361782b0d193ea56ccc6f36904bdeb6586d"
+    },
+    {
+      "path": "dist/qualification/gate-fixtures-311.json",
+      "sha256": "d41bbb1d514e390b81fc48fc44015088f57f3f831506877ad371cc7ad2d3c5ec"
+    },
+    {
+      "path": "dist/qualification/gate-fixtures-314.json",
+      "sha256": "d41bbb1d514e390b81fc48fc44015088f57f3f831506877ad371cc7ad2d3c5ec"
+    },
+    {
+      "path": "dist/qualification/help-console-.venv.log",
+      "sha256": "e8d9dd37240cea778de93605caf850667a6753fc32d6ccd25c534efef22d3269"
+    },
+    {
+      "path": "dist/qualification/help-console-.venv311.log",
+      "sha256": "12035d479da14b862628d786e018dda8ae777745ce1f53384cb235ae0e9af219"
+    },
+    {
+      "path": "dist/qualification/help-module-.venv.log",
+      "sha256": "e8d9dd37240cea778de93605caf850667a6753fc32d6ccd25c534efef22d3269"
+    },
+    {
+      "path": "dist/qualification/help-module-.venv311.log",
+      "sha256": "12035d479da14b862628d786e018dda8ae777745ce1f53384cb235ae0e9af219"
+    },
+    {
+      "path": "dist/qualification/import-.venv.log",
+      "sha256": "26d2552272cda050adf638aef2e175e21e02248eb6c3559f72f55aba00d60f9b"
+    },
+    {
+      "path": "dist/qualification/import-.venv311.log",
+      "sha256": "35dbbe05e222025f31610a98e63c9fa40a68f2274e353a32d245adca62425825"
+    },
+    {
+      "path": "dist/qualification/numeric-311.log",
+      "sha256": "dd74f0b86f53fb2e4ec78f90c6bd2dd79ff976ec55cce36e6a07e328b76a5298"
+    },
+    {
+      "path": "dist/qualification/numeric-311.xml",
+      "sha256": "090a7e2b837604d69247d8959622271c5b697dc45ca5a7205d16c95df5e7ec86"
+    },
+    {
+      "path": "dist/qualification/numeric-314.log",
+      "sha256": "50973336e70d6a09c1511e59769549831792428bf3976da432388feef24e1ef6"
+    },
+    {
+      "path": "dist/qualification/numeric-314.xml",
+      "sha256": "30c8ccba54e3dae47533a51558d513ff14faf25933d0676f9aba058a7c127b4a"
+    },
+    {
+      "path": "dist/qualification/ordinary-311.json",
+      "sha256": "72c87887a7aa6cf3481a10c58a7c9e71d2aaa81deea8e20d798d2748b27317b1"
+    },
+    {
+      "path": "dist/qualification/ordinary-311.log",
+      "sha256": "ad8bbf48bde637e526eab96bfe19d7c36bc5359c9eac83edba491179d8fe2d36"
+    },
+    {
+      "path": "dist/qualification/ordinary-311.xml",
+      "sha256": "2bedb395e26e8f84d8e7e665de951b2c7d0b99788d609a542cc89fd5d52c371e"
+    },
+    {
+      "path": "dist/qualification/ordinary-314.json",
+      "sha256": "e7bca1ae956b2f32cbab7a3aa8effbc9a194eb9c4d07952991991784190b0daa"
+    },
+    {
+      "path": "dist/qualification/ordinary-314.log",
+      "sha256": "c80ac4754f49d5e7d3a991d8bf20206b6c91983c7564ea056db112ad5e74f5f2"
+    },
+    {
+      "path": "dist/qualification/ordinary-314.xml",
+      "sha256": "9152491ad211bda9ed8e1d581d471a093b14761cc7f33060d61efc6b95ee9c95"
+    },
+    {
+      "path": "dist/qualification/ordinary-windows-time.log",
+      "sha256": "71c5369fc432395b7a6c6f0bf55ee2cc0aad012e3722568c6076586225b9d715"
+    },
+    {
+      "path": "dist/qualification/package-build.log",
+      "sha256": "933dee82cb11c5e32ee32b92fc63f62745e71ae98999f95517d8ded47a1956c9"
+    },
+    {
+      "path": "dist/qualification/package-source.log",
+      "sha256": "79def8dd655ee28f44a82e6861bc1ccbaa4462935d6ee7732f7a64b4ae92efd7"
+    },
+    {
+      "path": "dist/qualification/packages/ragnatela_cross_asset_intelligence-1.4.1.dev0-py3-none-any.whl",
+      "sha256": "4fc85373ac79baed5aa553136076de941b76058d55dae3814a5bfde148ad4d14"
+    },
+    {
+      "path": "dist/qualification/packages/ragnatela_cross_asset_intelligence-1.4.1.dev0.tar.gz",
+      "sha256": "3b69fed8a6c54653a1d79a21db5b73d744606a9e7b95c5759e256f06c6db6295"
+    },
+    {
+      "path": "dist/qualification/restricted-311.json",
+      "sha256": "8ce6c5723caf96a40ac34f2cd49ef420b49e5a913936284fe040a5018ebff8d6"
+    },
+    {
+      "path": "dist/qualification/restricted-314.json",
+      "sha256": "9ab2e0f79b98acbbeabb0a39c7ceb6d7d12e8d4b703fd5fd34a7872e34e08d3f"
+    },
+    {
+      "path": "dist/qualification/review-ruff-format.log",
+      "sha256": "3f995abf7569b1e556471e7aee144e03d32b2c7c8b1f30c5fbde8d22fdee2088"
+    },
+    {
+      "path": "dist/qualification/review-ruff.log",
+      "sha256": "af352a86840ad0af3d37ea0d9197f868363a6dac6b1c2ef5d2722f6b41d2d9af"
+    },
+    {
+      "path": "dist/qualification/ruff-baseline.json",
+      "sha256": "fc22950f6190b40e0f7f079ad675cda271562c617c29310cde05a8875020f355"
+    },
+    {
+      "path": "dist/qualification/source-identity.log",
+      "sha256": "a89fcdb4d3d9edba212759bf3f573d7a9192f9b1f78c6f3470bb40603fa0ff5f"
+    },
+    {
+      "path": "dist/qualification/token-ordinary.log",
+      "sha256": "c82ac4453ecaa51a5955abfcdb42ab9ca7efb459d1dae3592002b732ce4b501c"
+    },
+    {
+      "path": "dist/qualification/token-restricted.log",
+      "sha256": "ff4376aeb673c65a41489959fb95192c9e8541213894c63ebbdd566cc04d63dc"
+    },
+    {
+      "path": "dist/qualification/twine.log",
+      "sha256": "f4da5687ee7ceb0225e705eeea50198d30e920b8efb4572b7f936b5dd13b7b8d"
+    },
+    {
+      "path": "../r67-scoped-resource-fencing/dist/qualification/verified/process-discovery-sanitized.json",
+      "sha256": "d0a67b9dab2e4eceef61aae087f5039c623fc85fd9832e4a0dd248e35319c053"
+    }
+  ],
+  "remaining_gaps": [
+    "CURRENT_LAUNCH_CONTEXT",
+    "EXPLICIT_CONSENT_FRESHNESS",
+    "DURABLE_REJECTION_RECEIPT",
+    "EQUIVALENT_PRE_LEASE_CONFLICT_AUTHORITY"
+  ]
+}

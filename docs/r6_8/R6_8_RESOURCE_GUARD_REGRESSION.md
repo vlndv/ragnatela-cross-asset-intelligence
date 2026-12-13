@@ -1,0 +1,7 @@
+# Storage and resource guard regression
+
+The exact R6.7 tree retains transactional bootstrap, read-only public query handles, per-transaction offline isolation, transactional ownership decoding, stable single-link database identity, clone-only restore and strict cleanup. The ordinary Windows tests ran the R6.7 standalone storage and contention suites, the V5 cases, and the independent real-time lease case on each interpreter.
+
+An independently spawned second state writer lost the same-root/alias race and no duplicate protected cursor committed. Different-root evidence and listener contention yielded one holder. The guard survived the owner's active window and released at process exit with no successor invalidation. Distinct listeners received Windows error 10048. The already-open offline writer was denied. Malformed SQLite ownership and inconsistent or interrupted restore never supplied valid authority. A cloned restore preserved its cursor with a new identity. The original run recovery was still rejected.
+
+The review harness additionally tested abrupt acquisition and shutdown on real separate processes. It found no committed authority after the first crash. The shutdown crash preserved RUNNING and the last committed cursor, rather than publishing an uncommitted STOPPED. Both recovered through normal fencing and the successor released. Those tests complement the frozen graceful V7 STOPPED and ownership-loss cases.

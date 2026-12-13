@@ -1,0 +1,81 @@
+{
+  "schema": "RAGNATELA_R6_8_CANDIDATE_DISPOSITION_V1",
+  "classification": "R6_8_SECURITY_REVIEW_NO_CHANGE_JUSTIFIED",
+  "review_branch": "research/r6-8-windows-launch-safety",
+  "review_publication": "LOCAL_ONLY",
+  "baseline": {
+    "executable_commit": "59a287a64215ef1fc5339c0e49aa4368c2b52c1d",
+    "executable_tree": "5d8564aa458fa99806a9116c7ee689d3b0cb1cb0",
+    "documentation_head": "3972e9d72e029e7bc91f33e9dffd3ff774ca0e5b",
+    "engineering_fingerprint": "1c7dc408fee31330bf0621b80bfd8eb2f537bfa6aba66ed458826ae693429059",
+    "r6_6_review": "ee2630ba395161d3db9cd9019e5c62c074a26719",
+    "branch": "research/r6-7-scoped-resource-fencing"
+  },
+  "new_executable_commit": null,
+  "new_executable_tree": null,
+  "new_protocol_fingerprint": null,
+  "proposed_protocol_identity": "RAGNATELA_R6_8_WINDOWS_LAUNCH_SAFETY_PROTOCOL_V1",
+  "pending_live_authorization": null,
+  "ordinary_live_host_readiness": "BLOCKED",
+  "restricted_process_discovery": "UNSUPPORTED_ACCESS_DENIED",
+  "historical_cim_issues": {
+    "total": 8,
+    "reconstructable": 0
+  },
+  "documented_acceptance_gaps": [
+    "CURRENT_LAUNCH_CONTEXT",
+    "EXPLICIT_CONSENT_FRESHNESS",
+    "DURABLE_REJECTION_RECEIPT",
+    "EQUIVALENT_PRE_LEASE_CONFLICT_AUTHORITY"
+  ],
+  "test_results": [
+    {
+      "file": "full-311.xml",
+      "passed": 638,
+      "tests": 639,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1
+    },
+    {
+      "file": "numeric-311.xml",
+      "passed": 74,
+      "tests": 74,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "file": "ordinary-311.xml",
+      "passed": 95,
+      "tests": 95,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "file": "full-314.xml",
+      "passed": 638,
+      "tests": 639,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1
+    },
+    {
+      "file": "numeric-314.xml",
+      "passed": 74,
+      "tests": 74,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "file": "ordinary-314.xml",
+      "passed": 95,
+      "tests": 95,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  ]
+}

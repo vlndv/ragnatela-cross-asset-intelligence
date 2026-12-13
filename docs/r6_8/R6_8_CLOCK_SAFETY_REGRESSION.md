@@ -1,0 +1,5 @@
+# Clock safety
+
+The exact R6.7 parser was exercised with nine named synthetic failures per interpreter. It rejected stopped W32Time, unsynchronized leap state, invalid stratum, unusable source, stale successful sync, error 2, excessive phase offset, missing phase, and expired evidence. A clean recent synthetic sample passed. The runtime policy still requires a running service, leap 0, stratum 1–15, a usable source, error 0, no more than two seconds of offset, a successful sync within one hour and a sample within 30 seconds.
+
+Fresh ordinary diagnostics rejected stale time evidence. Both ordinary controlled runs later rejected error 2. A read-only Windows status sample reported Leap Indicator 0, stratum 5, source `time.windows.com,0x8`, last successful sync at 16:02:27 Windows local time, absolute offset 0.0313926 s, and error 2. A small measured offset therefore did not clear the corrected gate. Restricted probes returned a status-query failure. No service, permissions or clock settings were changed. [Microsoft W32Time tools](https://learn.microsoft.com/en-us/windows-server/networking/windows-time-service/windows-time-service-tools-and-settings)

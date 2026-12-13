@@ -1,0 +1,13 @@
+# Windows discovery root cause
+
+| Evidence source | Observed behavior | Interpretation |
+| --- | --- | --- |
+| Historical restricted V7 report | Native launch links were visible. CIM and WMI were denied, provider command lines were unavailable, and no BELIAL verdict was established. | OS authorization limits the provider evidence. Native visibility does not recover command lines. |
+| R6.7 original ordinary receipt | CIM succeeded and reconciliation recorded eight issues. | No per-row evidence survives. The causes remain open. |
+| Fresh ordinary R6.8 observations | CIM succeeded. Some snapshots reconciled fully, while others reported entries or exits. | Different observation windows can produce different results even when the account and policy are unchanged. |
+| Restricted R6.8 observations | CIM and WMI again returned access denied. Controlled children lacked provider command lines. | The restricted execution token remains unsupported for mandatory proof. |
+| Real independent Python fixtures | The same venv architecture produced a redirector and base process. Ordinary evidence verified a structured entry and rejected opaque `-c` input as ambiguous. | A readable command line can still be insufficient to establish application intent. |
+| Controlled membership changes | Starting and draining a benign child between the two native samples generated the same blocking diagnostic. | A genuine snapshot race is reproducible. Its presence does not make an unclassified process safe. |
+| Synthetic absent parent and reused PID | Missing ancestry and modified creation evidence blocked. The missing-parent label also says entered or exited. | The label has insufficient forensic precision. Neither case supports accepting unknown ancestry. |
+
+The provider query and two native samples are separate observations. Exact creation time, image, parent and session must agree. The frozen implementation can exclude only its own fixed-command PowerShell helper after matching the new child PID, image, parent and argument vector. It has no basis to give unrelated helpers the same exemption. A child with missing or irreconcilable identity can still belong to a competing launch attempt. The review found no evidence that a genuine historic competing collector caused the eight-issue aggregate. [Toolhelp snapshot](https://learn.microsoft.com/en-us/windows/win32/api/tlhelp32/nf-tlhelp32-createtoolhelp32snapshot) · [Win32 Process](https://learn.microsoft.com/en-us/windows/win32/cimwin32prov/win32-process) · [Windows process access rights](https://learn.microsoft.com/en-us/windows/win32/procthread/process-security-and-access-rights)
