@@ -1,0 +1,29 @@
+{
+  "schema": "RAGNATELA_R6_9_1_CANDIDATE_DISPOSITION_V1",
+  "classification": "R6_9_1_AUDIT_TRUST_QUALIFICATION_PARTIAL",
+  "research_branch": "research/r6-9-1-audit-trust-qualification",
+  "baseline_documentation_commit": "5fc648b2fcf253421addb09ab45de7226b2464f1",
+  "development_commit": "4692f6671c5796c8ba84fde7fa5a358d04664038",
+  "development_tree": "7f5c2f2735374875236f3afab2813db5e2bcef1e",
+  "qualified_executable_candidate": null,
+  "qualified_executable_tree": null,
+  "qualified_protocol_fingerprint": null,
+  "owner_public_key_fingerprint": null,
+  "owner_key_trust": "OWNER_PUBLIC_KEY_TRUST_PENDING",
+  "offline_adapter": "SYNTHETIC_BOUNDARY_VERIFIED",
+  "signed_same_run_recovery": "OPERATIONAL_CONTINUATION_UNQUALIFIED",
+  "ordinary_windows_launch": "OFFLINE_DIAGNOSTICS_ATTESTED_WITH_FAIL_CLOSED_RACE_DENIALS",
+  "restricted_windows_launch": "UNSUPPORTED",
+  "live_host_readiness": "BLOCKED",
+  "pending_authorization_draft": null,
+  "branch_published": false,
+  "live_authorization_created": false,
+  "real_credentials_accessed": false,
+  "oanda_gets": 0,
+  "live_collector_launched": false,
+  "blockers": [
+    "OWNER_PUBLIC_KEY_TRUST_PENDING",
+    "ORDINARY_PROCESS_DISCOVERY_NOT_CONSISTENT",
+    "SIGNED_ADAPTER_AND_SAME_RUN_CONTINUATION_UNQUALIFIED"
+  ]
+}

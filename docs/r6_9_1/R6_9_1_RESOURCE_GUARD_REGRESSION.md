@@ -1,0 +1,3 @@
+# SQLite and scoped resources
+
+The development diff is confined to audit policy, consent input verification, final audit revalidation, provisioning and tests. R6.7 implementation files were unchanged. Independent Windows selection exercises atomic acquisition, stale-generation fencing, offline-writer exclusion, snapshot identity, protected storage opening, evidence-root contention and exclusive listener binding. The V7 adapter fixture independently tries and fails to acquire its own held evidence reservation, then opens a fenced transaction before the fake credential. The fake run verifies STOPPED and release.
