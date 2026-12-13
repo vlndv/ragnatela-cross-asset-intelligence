@@ -1,0 +1,264 @@
+{
+  "task": "RAGNATELA_R6_6_AUTHORITATIVE_OWNERSHIP_ARCHITECTURE_V1",
+  "classification": "R6_6_SECURITY_REVIEW_NO_CHANGE_JUSTIFIED",
+  "ordinary_windows_readiness": "BLOCKED",
+  "review_branch": "research/r6-6-authoritative-ownership",
+  "review_publication": "LOCAL_ONLY",
+  "new_executable_candidate": null,
+  "new_protocol_fingerprint": null,
+  "new_authorization_draft": null,
+  "reviewed_v7": {
+    "candidate_commit": "25672118885c224f22144c8c7e3dcace4d73d7d3",
+    "candidate_tree": "fa70a3853b487e9fe6c75b1c2ea3c719c9822f23",
+    "documentation_head": "12f3864067f3cda45dc387fd0a554d22b0d48e90",
+    "documentation_tree": "42e052476911daf56e7484ba7203b33b0baf6335",
+    "protocol": "RAGNATELA_R6_5_5_LIVE_TRANSPORT_AB_V7",
+    "protocol_fingerprint": "6737f9224ad1b10a5043ce10263aa1d251922fae3c14ad1a4df43545300e3f4d",
+    "proposed_run": "R6-5-5-V7-LIVE-AB-PROPOSED-001"
+  },
+  "protected_history": {
+    "main": "5f99c50ea4ccb639dcd0c6699db9aec3cb91c9d7",
+    "r6_2_classification": "R6_24H_ENDURANCE_PARTIAL",
+    "owner_report_sha256": {
+      "docs/r6/R6_1_24H_QUALIFICATION_REPORT.md": "91237fc66371743ac2ca2d11b76354d362cdcd86c3de0e724a73f8acd52a5358",
+      "docs/r6/R6_RECOVERED_STATUS_REPORT.md": "e03dd84e7c70bf16fb09ee96f5bb00135431794c1a209f06e3a0582d06598f01"
+    }
+  },
+  "test_results": [
+    {
+      "evidence": "full-311.xml",
+      "tests": 595,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "passed": 594
+    },
+    {
+      "evidence": "full-314.xml",
+      "tests": 595,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "passed": 594
+    },
+    {
+      "evidence": "numerical-311.xml",
+      "tests": 74,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 74
+    },
+    {
+      "evidence": "numerical-314.xml",
+      "tests": 74,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 74
+    },
+    {
+      "evidence": "realtime-311.xml",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 1
+    },
+    {
+      "evidence": "realtime-314.xml",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 1
+    }
+  ],
+  "synthetic_review": {
+    "scenarios_per_context": 8,
+    "interpreter_token_combinations": 4,
+    "filesystem": "NTFS"
+  },
+  "oanda_requests_in_this_review": 0,
+  "provider_credential_accessed": false,
+  "review_files_except_manifest": [
+    {
+      "path": "docs/r6_6/ARCHITECTURE_OPTIONS_COMPARISON.md",
+      "sha256": "6f4c7887e35321f32a324d4fffab0cbd7c5579d7b5fffe5af56b201cd78c7a7e"
+    },
+    {
+      "path": "docs/r6_6/CURRENT_LAUNCH_SECURITY_ARCHITECTURE.md",
+      "sha256": "91f4e892889b43999bc52d255460a2b6df1f240374585f3e70e5771bd04c6e6d"
+    },
+    {
+      "path": "docs/r6_6/files_changed.txt",
+      "sha256": "6ebca6cffc96f743c48cc6a4c32fab6b5ee39e6f1d2d0754020dfc74f362ef91"
+    },
+    {
+      "path": "docs/r6_6/MARKET_MEMORY_AND_GRAPH_PRESERVATION.md",
+      "sha256": "5c982d7f831aa195e742a6c67a6b4322ffbfc810c954cee5f567cad183627f09"
+    },
+    {
+      "path": "docs/r6_6/MULTIPROCESS_CONCURRENCY_VALIDATION.md",
+      "sha256": "79137b46abd5351664c77e4fd430d088de4dacc56a3493c1ed35cfcd8f3207ac"
+    },
+    {
+      "path": "docs/r6_6/PROCESS_DISCOVERY_DEPENDENCY_MATRIX.md",
+      "sha256": "def61b2b4588aed5bdf7ff9dbbf351192e60f4477be960028a80059d9c99ad7a"
+    },
+    {
+      "path": "docs/r6_6/R6_6_EXECUTIVE_REPORT.md",
+      "sha256": "a5c465e7e488ce0449253679e8d85f2a19a051e0ef05afacd4f176e9322a501e"
+    },
+    {
+      "path": "docs/r6_6/R6_6_FINAL_ENGINEERING_QUALIFICATION.md",
+      "sha256": "9c07f55912464709f19dc41a72666430ea9daed0956939b79525cb26bd3377c7"
+    },
+    {
+      "path": "docs/r6_6/R6_6_OWNER_DECISION_REGISTER.md",
+      "sha256": "259808ddbe1904fe8c6b9f394d2a74cf9bec617a252f60ff2b4ed6ba9934e4d0"
+    },
+    {
+      "path": "docs/r6_6/R6_6_PROTOCOL_AMENDMENT.md",
+      "sha256": "c00395defe665277f70d8f42528af7bf371b07cdd7b0e30f662ed3ccf447d762"
+    },
+    {
+      "path": "docs/r6_6/R6_6_REGRESSION_RESULTS.md",
+      "sha256": "f9faab673bf6292a6e2782c2c4319f339679c660a08919067aacff8e0e8e280c"
+    },
+    {
+      "path": "docs/r6_6/R6_6_ROOT_CAUSE_ANALYSIS.md",
+      "sha256": "b1364704d2e54ff7b7c6222dba3a5fe70267f8e55d0c915641b00cf7f4cb7205"
+    },
+    {
+      "path": "docs/r6_6/R6_6_SECURITY_AUDIT.md",
+      "sha256": "9e4a8b37b85290f31a7328f761683cd01281ea167cac103a20ffe046483eb490"
+    },
+    {
+      "path": "docs/r6_6/RESOURCE_COLLISION_PROTECTION.md",
+      "sha256": "ee38fda252993c8bf7dc5a86cb140758a111881e22ab60b182dafae8143b6fb1"
+    },
+    {
+      "path": "docs/r6_6/SELECTED_OWNERSHIP_POLICY.md",
+      "sha256": "11d1e262e4c441f072e81928968c8664c744346eca4d41b0a6e4cbb5a3e98f44"
+    },
+    {
+      "path": "docs/r6_6/SQLITE_OWNERSHIP_AND_FENCING_AUDIT.md",
+      "sha256": "9cc0096aa8c38b9dcdc3d84802d3e05b3737b7224750f48207bae0b5d4384ca6"
+    },
+    {
+      "path": "docs/r6_6/STALE_OWNER_AND_CRASH_RECOVERY.md",
+      "sha256": "0c7d5e315026a4c008f5fe9f982db489f7190dfb5a80c3e1d5ff22f25456c694"
+    },
+    {
+      "path": "docs/r6_6/THREAT_MODEL_AND_SECURITY_INVARIANTS.md",
+      "sha256": "18306fca3c43aabcf4ecf47098ed61a40821636bd6952229863843cb120e5798"
+    },
+    {
+      "path": "docs/r6_6/V7_DEADLINE_AND_BUDGET_PRESERVATION.md",
+      "sha256": "a468d48b00e592f7eaab73747d5be64588da0c61f9f781b7b2fe2ae7d108eb5a"
+    },
+    {
+      "path": "docs/r6_6/validation/ownership_review.py",
+      "sha256": "349cc0f5e287a5ab40fe3dae0b3f6fc8ef4dbac7bbb67df3466408f3f986b83b"
+    },
+    {
+      "path": "docs/r6_6/validation/receipts/review-ordinary311.json",
+      "sha256": "d45b133c836adcff7a2e7f67a3750305c0e9d6914d03603af9bb3178f2870409"
+    },
+    {
+      "path": "docs/r6_6/validation/receipts/review-ordinary314.json",
+      "sha256": "3a8c0f466b5bef45469188ddaa64a1d76652ad374980450ecabfa904442af8cc"
+    },
+    {
+      "path": "docs/r6_6/validation/receipts/review-restricted311.json",
+      "sha256": "ace2df40b2e3ec166a2a9daab95e7d06b620417c80779be62d1e6d6fb50346df"
+    },
+    {
+      "path": "docs/r6_6/validation/receipts/review-restricted314.json",
+      "sha256": "1b7a0d42b4a498e23ab06a913be1e0ee13505efe7d2bdcacd4b8ce2e4ab70fbf"
+    },
+    {
+      "path": "docs/r6_6/WINDOWS_HOST_QUALIFICATION.md",
+      "sha256": "5f3ce3ed97fec0a0f887a4fa967f91aeb37edfbf23c440ef274ae1a1a8cecc24"
+    }
+  ],
+  "offline_evidence": [
+    {
+      "path": "dist/qualification/full-311.xml",
+      "sha256": "20fc1928c39077f3f60988142734c86a2c5524afc8f3524e812c621757d95d8a"
+    },
+    {
+      "path": "dist/qualification/full-314.xml",
+      "sha256": "0c67c4b6f202564a0f0faed38bf312f7a269ae120b2556eb63839598a81575c6"
+    },
+    {
+      "path": "dist/qualification/numerical-311.xml",
+      "sha256": "0d136c290b84c397d8f4d2ba1ec3085e159399d7db9c0d34c23459792e52b5b3"
+    },
+    {
+      "path": "dist/qualification/numerical-314.xml",
+      "sha256": "a37f6fbcc5c62a6c08306f730746221d03603d2febe017a433366d567b6fb729"
+    },
+    {
+      "path": "dist/qualification/realtime-311.xml",
+      "sha256": "6d4af87ffb2cefde9ac6e959f683ba847a34fd2c936db2f54aa23a64c203e9b1"
+    },
+    {
+      "path": "dist/qualification/realtime-314.xml",
+      "sha256": "59d0ee9350280b09ced51f1d2312422f0d9c18073c4485082d6d126652491814"
+    },
+    {
+      "path": "dist/qualification/realtime-311.log",
+      "sha256": "9b0db1cf81436b679f0637d525152eb19a5042aeb021c642a3fd3150a57c3415"
+    },
+    {
+      "path": "dist/qualification/realtime-314.log",
+      "sha256": "66734c51709975f1bba7f91215db60b804e72ec885dc42e51f28b5530a5ae07b"
+    },
+    {
+      "path": "dist/qualification/packages/ragnatela_cross_asset_intelligence-1.4.1.dev0-py3-none-any.whl",
+      "sha256": "c12e70b868b3c2131af07b393505bae29fefcd76cae4258888ecaed2a1e43b31"
+    },
+    {
+      "path": "dist/qualification/packages/ragnatela_cross_asset_intelligence-1.4.1.dev0.tar.gz",
+      "sha256": "5ea4e5656df8008f7a956c7f8d16cf921d79752b54edb384deeae09f1da85eae"
+    },
+    {
+      "path": "dist/qualification/build.log",
+      "sha256": "e2098d191399fb0b52d3a57d1bcb119043cfdfdd33c4f22128f9b548a235666e"
+    },
+    {
+      "path": "dist/qualification/twine.log",
+      "sha256": "89eacc020e7857b5934936b06bd2311ee67fabd93892e4727e52d26978004b17"
+    },
+    {
+      "path": "dist/qualification/compile.log",
+      "sha256": "286ab319a71355cc62731a661a7474ae1c73f21d9348acf70d81e1417a1e5f24"
+    },
+    {
+      "path": "dist/qualification/ruff-check.log",
+      "sha256": "591d917a13a8b87d09c1db7c9e2c18134ca6af9ec724a3f06896310792595ea7"
+    },
+    {
+      "path": "dist/qualification/ruff-format.log",
+      "sha256": "cb33800be6fa795752711d393ce17e4c793037a7e3923c2262cf0f2683646c47"
+    },
+    {
+      "path": "dist/qualification/bandit.json",
+      "sha256": "f92cfa2329e63f297c770ad14be117b1c167d28cd7ff302393b3a782915332d6"
+    },
+    {
+      "path": "dist/qualification/secret-scan.json",
+      "sha256": "5c19e15df52d527e9dd54ed86e58f2c046afc387c70c27975a897e8f45337722"
+    },
+    {
+      "path": "dist/qualification/dependency-cache.jsonl",
+      "sha256": "be9aa35992ddc43654f29f8e13474fad3a136766eee2c0007c77eae6c4fcd468"
+    },
+    {
+      "path": "dist/qualification/frozen-ordinary-host.json",
+      "sha256": "7291a847f615a8c2a781fce935de60de2bf84c04d123e6657f93e447463aeb81"
+    }
+  ]
+}

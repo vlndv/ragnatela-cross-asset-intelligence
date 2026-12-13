@@ -1,0 +1,9 @@
+# Why Windows preflight blocks
+
+V7 reuses the V5 discovery policy. Discovery brackets CIM or WMI enumeration with native Windows snapshots. It reconciles the command, executable, parent, creation time and session. Some rows can appear or disappear inside this observation window. The classifier uses exact arguments and observed ancestry to recognize the active RAGNATELA invocation and its PowerShell, console launcher or Python redirector. An unrelated Python entry whose command line is unreadable, describes no supported application entry, or cannot be tied to its image and ancestry remains ambiguous. An unknown PowerShell expression can also remain ambiguous.
+
+Any ambiguous row or incoherent mandatory discovery evidence blocks launch. This provides an early check for an independently launched same-root command, including one that has yet to acquire SQLite ownership. It also rejects an unproven runner launcher chain. Global ambiguity cannot establish that a live competitor or database owner exists. The latest V7 attempt reported two ambiguous rows and process churn. No active competing SQLite owner was established.
+
+The review reproduced the distinction between command-line availability and application identity with a synthetic opaque Python application. It also found that V7's preflight rejects an unknown state in the authoritative row, while the acquisition path alone accepts it. Replacing discovery wholesale with acquisition would remove that fail-closed check along with the host inventory unless the transactional path gained equivalent validation.
+
+Source entry points are [native and CIM/WMI reconciliation](../../src/ragnatela/windows_process_discovery.py), [V4 ancestry and invocation parsing](../../src/ragnatela/process_conflicts_v4.py), [V5 policy](../../src/ragnatela/process_conflicts_v5.py) and [frozen preflight](../../src/ragnatela/r6_5_1_runner.py).

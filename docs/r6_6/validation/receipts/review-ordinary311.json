@@ -1,0 +1,115 @@
+{
+  "python": "3.11.16",
+  "sqlite": "3.53.1",
+  "filesystem": "NTFS",
+  "controller_pid": 11384,
+  "simultaneous_same_root": {
+    "children": [
+      {
+        "pid": 24592,
+        "run_id": "synthetic-A",
+        "outcome": "ACQUIRED",
+        "generation": 1
+      },
+      {
+        "pid": 9848,
+        "run_id": "synthetic-B",
+        "outcome": "ACTIVE_REJECTED"
+      }
+    ],
+    "database": {
+      "integrity": "ok",
+      "cursor": "synthetic-A",
+      "runs": 1
+    },
+    "alias": "lexical-parent-segment"
+  },
+  "paused_takeover": {
+    "original": {
+      "pid": 20064,
+      "generation": 1
+    },
+    "successor_pid": 11384,
+    "successor_generation": 2,
+    "database": {
+      "integrity": "ok",
+      "cursor": "successor",
+      "runs": 1
+    },
+    "bootstrap_changed_committed_database": true,
+    "post_takeover_write": "OwnershipLostError",
+    "post_takeover_heartbeat": "OwnershipLostError",
+    "stale_reopen_bootstrap_changes": 1,
+    "stale_reopen_operational_write": "OwnershipLostError",
+    "stale_release": false
+  },
+  "crash_recovery": {
+    "crashed_pid": 15988,
+    "exit": 73,
+    "successor_pid": 11384,
+    "successor_generation": 2,
+    "duplicate_run": "IntegrityError",
+    "database": {
+      "integrity": "ok",
+      "cursor": "committed",
+      "runs": 1
+    }
+  },
+  "external_process": {
+    "diagnostic": {
+      "attempts": [
+        "CIM:OK"
+      ],
+      "issue_count": 12,
+      "metadata_fields_available": [
+        {
+          "image": true,
+          "command_line": true,
+          "creation_time": true
+        }
+      ],
+      "classifications": []
+    },
+    "synthetic_pid": 1760,
+    "database_generation": 1
+  },
+  "different_root_resources": {
+    "first_pid": 11384,
+    "first_database_generation": 1,
+    "second": {
+      "pid": 25644,
+      "database_generation": 1,
+      "evidence_directory": "ALREADY_RESERVED",
+      "socket_error": 10048
+    },
+    "loopback_listener_only": true
+  },
+  "offline_writer_race": {
+    "collector_generation": 1,
+    "new_offline_open": {
+      "pid": 19352,
+      "error": "PermissionError"
+    },
+    "previously_open_offline_writer": "COMMITTED"
+  },
+  "invalid_authority": {
+    "unknown_state_preflight": "AMBIGUOUS_PROCESS",
+    "unknown_state_acquisition": "ACQUIRED",
+    "generation": 2,
+    "corrupt_preflight": "AMBIGUOUS_PROCESS",
+    "corrupt_acquisition": {
+      "pid": 32624,
+      "error": "DatabaseError"
+    }
+  },
+  "snapshot_rollback": {
+    "generation_sequence": [
+      1,
+      2,
+      2
+    ],
+    "old_token_reused": false,
+    "physical_alias_same_file": true,
+    "physical_alias_same_resolved_path": false
+  }
+}
